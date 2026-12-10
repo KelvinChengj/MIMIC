@@ -1,32 +1,28 @@
-import { evaluateLamp } from '../../lib/blocks';
-import { cellsStatus } from '../cells';
-import { SCALE } from '../layout';
-import { LampSimProvider } from './sim';
+import { evaluateLamp, lampVTag } from '../../lib/blocks';
 import type { LampProps } from '../../types';
 import { LampIcon } from '../icons';
+import { SCALE } from '../layout';
 import type { BlockDefinition } from '../types';
-import { LampExplain } from './Explain';
 import { LampEditor } from './LampEditor';
 import { LampRender } from './LampBlock';
 
-/** 基準（小）96 × 88，中、大依 SCALE 放大 2 倍、4 倍 */
-const BASE = { w: 96, h: 88 };
+/** 基準（中）96 × 88；小、大依 SCALE 為 0.5 倍、2 倍 */
+export const LAMP_BASE = { w: 96, h: 88 };
 
 export const lampBlock: BlockDefinition<LampProps> = {
   type: 'lamp',
   label: '燈號',
-  description: '挑選 Tag，用加減乘除與 and / or 寫出紅、黃燈條件，顯示一顆燈。',
+  description: '綁一個 virtual tag，值就是燈號；點了下鑽 InSQL tag 清單。',
   category: '燈號',
+  layers: ['duty'],
   icon: <LampIcon />,
-  defaultProps: () => ({ vars: [], valueExpr: '', unit: '', redExpr: '', yellowExpr: '', caption: 'auto', labels: {} }),
+  defaultProps: () => ({}),
   defaultTitle: (n) => `燈號 ${n}`,
   fixedHeight: true,
-  footprint: (b) => ({ w: BASE.w * SCALE[b.size], h: BASE.h * SCALE[b.size] }),
+  footprint: (b) => ({ w: LAMP_BASE.w * SCALE[b.size], h: LAMP_BASE.h * SCALE[b.size] }),
   Render: LampRender,
   Editor: LampEditor,
-  Explain: LampExplain,
-  EditorProvider: LampSimProvider,
-  explainable: (b) => !b.props.source,
-  status: (b, env) =>
-    b.props.source ? cellsStatus(env, [b.props.source.site], [b.props.source.system]) : evaluateLamp(b.props, env.getValue).status,
+  // 檢視頁點燈號一律下鑽到 InSQL tag 清單，不開說明視窗
+  explainable: () => false,
+  status: (b, env) => evaluateLamp(lampVTag(b.props), env.index).status,
 };

@@ -9,7 +9,9 @@
 | 🟢 綠 | 正常 |
 | ⚪ 灰 | 無資料 |
 
-> **新版 React + TypeScript 桌機網頁設計在 [`web/`](web/README.md)**（燈號牆、下鑽、編輯與 Test 試算、Explore / Favorites）。以下為舊版零依賴原型。
+> **現行版本是 [`web/`](web/README.md)（React + TypeScript）。** 接手開發請先讀 [`AGENTS.md`](AGENTS.md)，文件在 [`docs/`](docs/)：[架構](docs/ARCHITECTURE.md)、[決策紀錄](docs/DECISIONS.md)、[現況與規劃](docs/ROADMAP.md)、[API 規劃](docs/API.md)、[驗證與發佈](docs/TESTING.md)。
+>
+> 以下是**舊版零依賴原型**（`server/`、`public/`、`scripts/`、`test/`）的說明，已被 `web/` 取代、架構不同（舊版在前端用規則判燈，現行版燈號由上游 virtual tag 決定），僅供參考，不再擴充。
 
 ## 快速開始
 

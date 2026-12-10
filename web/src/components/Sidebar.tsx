@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useResolvePage } from '../state/derived';
 import { useFavorites } from '../state/FavoritesContext';
 import { useUi } from '../state/UiContext';
-import { ChevronDown, ChevronUp, DotsIcon, GripIcon, LogoMark, MenuIcon, PlusIcon, SearchIcon } from './Icons';
+import { ChevronDown, ChevronRight, ChevronUp, DotsIcon, GripIcon, LogoMark, MenuIcon, PlusIcon, SearchIcon } from './Icons';
 
 type Drag = { kind: 'page'; slug: string } | { kind: 'group'; id: string };
 type Drop =
@@ -23,7 +23,7 @@ const isTopHalf = (e: DragEvent<HTMLElement>) => {
 };
 
 export function Sidebar() {
-  const { sidebarCollapsed, toggleSidebar, openNewPage } = useUi();
+  const { sidebarCollapsed, toggleSidebar, openNewPage, openImport } = useUi();
   const fav = useFavorites();
   const { groups } = fav;
   const resolve = useResolvePage();
@@ -135,7 +135,11 @@ export function Sidebar() {
       <Link to="/explore" className={`explore-btn ${pathname === '/explore' ? 'is-active' : ''}`}>
         <SearchIcon size={16} /><span>Explore MIMIC</span><Chev />
       </Link>
-      <button className="newpage-btn" onClick={() => openNewPage()}><PlusIcon size={15} /> 新增頁面</button>
+      <div className="newpage-row">
+        <button className="newpage-btn" onClick={() => openNewPage()}><PlusIcon size={15} /> 新增頁面</button>
+        <button className="newpage-btn newpage-btn--side" onClick={() => openImport()} title="貼上或選擇頁面 JSON，建立成新頁面">匯入 JSON</button>
+      </div>
+      {/* Virtual Tag 清單（/vtags）先從側欄隱藏；頁面與網址仍保留 */}
 
       <div className="fav-head">
         <button className="fav-head__title" onClick={() => setFavOpen((o) => !o)} aria-expanded={favOpen}>
@@ -194,8 +198,9 @@ export function Sidebar() {
                     />
                   ) : (
                     <button className="fav-group__toggle" onClick={() => setClosed((c) => ({ ...c, [g.id]: open }))} aria-expanded={open}>
+                      {/* 摺疊箭頭放在名稱左側（樹狀圖慣例），右側浮出的操作按鈕不會蓋住它 */}
+                      <span className="fav-group__chev" aria-hidden="true">{open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</span>
                       <span className="fav-group__name">{g.name}</span>
-                      {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                     </button>
                   )}
 
@@ -239,6 +244,7 @@ export function Sidebar() {
                           <span className="grip" aria-hidden="true"><GripIcon /></span>
                           <Link to={`/p/${slug}`} className={`fav-item ${isActive(slug) ? 'is-active' : ''}`} aria-current={isActive(slug) ? 'page' : undefined} draggable={false}>
                             <span className="fav-item__title">{page.title}</span>
+                            {page.layer === 'command' && <span className="fav-item__layer" title="戰情指揮官">指揮</span>}
                             <span className="row-actions row-actions--item">
                               <button className="icon-btn icon-btn--xs" onClick={(e) => { e.preventDefault(); fav.nudgePage(slug, -1); }} aria-label={`上移「${page.title}」`} title="上移"><ChevronUp size={14} /></button>
                               <button className="icon-btn icon-btn--xs" onClick={(e) => { e.preventDefault(); fav.nudgePage(slug, 1); }} aria-label={`下移「${page.title}」`} title="下移"><ChevronDown size={14} /></button>

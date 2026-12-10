@@ -1,7 +1,11 @@
 /** 紅異常 / 黃部分異常 / 綠正常 / 灰無資料 */
 export type Status = 'red' | 'yellow' | 'green' | 'gray';
 
-/** 單一量測類型（Tag 名稱 `.` 後的尾碼，例如 TOC、RES）的管制門檻；留空代表不管制 */
+/**
+ * 單一量測類型（Tag 名稱 `.` 後的尾碼，例如 TOC、RES）的界限。
+ * 只給「模擬 FDM」用來產生 isOOS / isOOC 旗標：red＝規格界限（超出即 OOS），yellow＝管制界限（超出即 OOC）。
+ * 前端本身不再用門檻判斷燈號。
+ */
 export interface MetricRule {
   yellowHigh?: number;
   yellowLow?: number;
@@ -16,6 +20,8 @@ export interface MetricDef {
   unit: string;
   decimals: number;
   defaults: MetricRule;
+  /** 計數類（例如運轉台數）：模擬資料不加亂數，避免出現小數 */
+  steady?: boolean;
 }
 
 export interface TagTemplate {
@@ -30,12 +36,12 @@ export interface SystemDef {
   id: string;
   name: string;
   short: string;
-  /** 紅燈需連續成立的點數 */
-  defaultConsecutive: number;
   /** 超過幾分鐘沒有 FDM 資料就判定為灰燈 */
   defaultStaleMinutes: number;
   metrics: MetricDef[];
   tags: TagTemplate[];
+  /** 子系統：依 Tag 名稱前綴分組，每組在上游有一個自己的 virtual tag（例如 F18P2.UPW.POL.LAMP） */
+  groups: { code: string; name: string; prefix: string }[];
 }
 
 export interface SiteDef {
@@ -46,26 +52,43 @@ export interface SiteDef {
   dropTags: number;
 }
 
-export interface SystemRules {
-  consecutive: number;
-  staleMinutes: number;
-  metrics: Record<string, MetricRule>;
-}
-export type RulesConfig = Record<string, SystemRules>;
-
-/** 近期歷史，最後一筆為最新值；null = 無資料 */
-export type History = (number | null)[];
-
+/** FDM 回傳的單一 Tag：最新值與 FDM 判定的旗標 */
 export interface TagReading {
   name: string;
   desc: string;
   metric: string;
-  history: History;
+  /** 最新值；null＝沒有收到資料 */
+  value: number | null;
+  /** Out of Spec：超出規格界限 → 紅燈 */
+  isOOS: boolean;
+  /** Out of Control：超出管制界限（未超規格）→ 黃燈 */
+  isOOC: boolean;
 }
+/** virtual tag 的最新值：值就是燈號代碼（對照見 lib/status.ts 的 LAMP_CODE） */
+export interface VTagReading {
+  value: number | null;
+}
+
+/** 一次向 FDM 批次取值的結果（只取燈號用的 virtual tag） */
 export type Snapshot = {
   updatedAt: number;
-  data: Record<string, Record<string, TagReading[]>>;
+  /** 依「廠區|virtual tag」存放；FDM 沒有的 virtual tag 不會出現 */
+  readings: Record<string, VTagReading>;
+  /** 數值積木用的 InSQL tag 最新值，依「廠區|tag」存放（和燈號同一時間取回） */
+  tags?: Record<string, TagValue>;
 };
+
+/** InSQL tag 的最新值與顯示格式 */
+export type TagValue = TagReading & { unit: string; decimals: number };
+
+/** 下鑽時由 virtual tag 讀回的 InSQL tag 清單與數值 */
+export interface VTagDetail {
+  at: number;
+  tags: (TagValue & { key: string })[];
+}
+
+/** 頁面層級：值班情境（燈號 = virtual tag，點了下鑽）／戰情指揮官（燈號 = 值班情境頁，點了進入該頁） */
+export type Layer = 'duty' | 'command';
 
 export interface Scope {
   sites: string[];
@@ -75,9 +98,10 @@ export interface Scope {
 export interface PageDef {
   slug: string;
   title: string;
-  /** 有 scope → 燈號由 FDM 即時計算；沒有 → 示意頁，使用固定狀態 */
+  /** 內建頁面的層級（預設值班情境） */
+  layer?: Layer;
+  /** 資料範圍：哪些廠區 × 系統 */
   scope?: Scope;
-  fixedStatus?: Status;
   author?: { name: string; initials: string; dept: string };
   systemTags?: string[];
   siteLabel?: string;
@@ -89,40 +113,56 @@ export interface PageDef {
   updatedRank?: number;
   /** 出現在 Explore 搜尋結果 */
   explore?: boolean;
+  /** 內建版面樣式：stsp＝南科戰情官總覽；subsystems＝單一廠區 × 系統的各子系統燈號；cleanroom＝無塵室地圖；water＝純水廢水水平衡拓樸圖；power＝台電受電到高壓迴路單線圖 */
+  preset?: 'stsp' | 'subsystems' | 'cleanroom' | 'water' | 'power';
 }
 
 /** 積木尺寸：小 / 中 / 大 */
 export type BlockSize = 'S' | 'M' | 'L';
 
-export interface BlockVar {
-  /** 算式中使用的名稱：A、B、C… */
-  name: string;
-  site?: string;
-  tag?: string;
+/** 燈號積木選取的一個 Tag（廠區 + Tag 名稱；舊版資料） */
+export interface TagRef {
+  site: string;
+  tag: string;
 }
 
-/** 燈號下方文字：auto＝有顯示值就顯示數值、否則狀態；status＝只顯示狀態文字；both＝兩者都顯示 */
-export type LampCaption = 'auto' | 'status' | 'both';
+/** 一個 virtual tag（廠區 + 名稱） */
+export interface VTagRef {
+  site: string;
+  name: string;
+}
 
-/** 「燈號積木」(type: 'lamp') 的內容 */
+/**
+ * 值班情境層的「燈號積木」(type: 'lamp')：綁一個 virtual tag，值就是燈號代碼；點了下鑽 InSQL tag 清單。
+ */
 export interface LampProps {
-  vars: BlockVar[];
-  /** 顯示值算式（可空白）。例：(A + B) / 2 */
-  valueExpr: string;
-  unit: string;
-  /** 紅燈條件。例：A > 3 or B < 17.5 */
-  redExpr: string;
-  /** 黃燈條件；紅燈不成立時才判斷 */
-  yellowExpr: string;
-  /** 燈號下方文字怎麼顯示（舊資料沒有這個欄位，視為 auto） */
-  caption?: LampCaption;
-  /**
-   * 資料來源：有值＝直接顯示某廠區某系統的整體燈號（沿用平台的紅黃綠判定規則，
-   * 文字如「3 台異常」，點了下鑽）；沒有＝用上面的資料點與算式自己判斷。
-   */
+  vtag?: VTagRef;
+  /** 舊版：整個情境（廠區 + 情境代號），讀取時轉成對應的 virtual tag */
   source?: { site: string; system: string };
-  /** 自訂各燈號的狀態文字，空白＝用預設（異常 / 部分異常 / 正常） */
-  labels?: Partial<Record<'red' | 'yellow' | 'green', string>>;
+  /** 舊版：選取的 Tag／自訂算式的資料點；已不再使用 */
+  tags?: TagRef[];
+  vars?: { name: string; site?: string; tag?: string }[];
+}
+
+/**
+ * 「數值」積木 (type: 'value')：顯示 InSQL tag 的數值＋文字，例如「24,600 kW」；
+ * 比值模式顯示兩個 tag「A / B」，例如「209 / 212 台」。只顯示，不影響燈號。
+ */
+export interface ValueProps {
+  mode: 'single' | 'ratio';
+  /** 數值（比值模式為分子） */
+  a?: TagRef;
+  /** 比值模式的分母 */
+  b?: TagRef;
+  /** 數字後面的文字（單位）；沒填用 tag 的單位，填空字串則不顯示 */
+  unit?: string;
+  /** 小數位；沒填用 tag 的設定 */
+  decimals?: number;
+}
+
+/** 戰情指揮官層的「值班情境燈號」(type: 'duty')：指向一個值班情境頁 */
+export interface DutyProps {
+  page: string;
 }
 
 /**
@@ -148,4 +188,32 @@ export interface UserPage {
   createdAt: number;
   /** 內建頁面（燈號牆）的版面：預設由程式產生，使用者改過才會存下來 */
   builtin?: boolean;
+  /** 頁面層級；舊資料沒有這個欄位時視為值班情境 */
+  layer?: Layer;
+  /** 燈號尺寸定義的版本：2 = 小只有燈、中為原本的小、大為原本的中。舊資料讀取時換算 */
+  sizes?: 2;
+  /** 頁面分類：System（系統，例如「超純水」）與 Phase（廠區，例如「F18P2」），和 Explore 的欄位一致 */
+  system?: string;
+  phase?: string;
+  /** 底圖（地圖型 MIMIC，例如無塵室平面圖）；有底圖時積木座標以底圖像素為準 */
+  background?: PageBackground;
+  /** 由哪個頁面複製而來（只做來源紀錄，之後兩邊互不影響） */
+  copiedFrom?: { slug: string; title: string; at: number };
 }
+
+/**
+ * 頁面底圖：積木座標以底圖的原始寬高為準，檢視時圖和積木一起縮放到畫面寬度，燈號才不會跑位。
+ * src 為上傳圖檔的 data URL，或 builtin:<id>（內建範本圖）；正式環境改存後端，這裡只放圖檔編號。
+ */
+export interface PageBackground {
+  src: string;
+  width: number;
+  height: number;
+  name?: string;
+  /** 底圖透明度 0.2～1（調淡讓燈號更明顯），預設 1 */
+  opacity?: number;
+  /** 2＝內建底圖的大標題已改為畫布上的文字積木（舊資料讀取時補上） */
+  v?: 2;
+}
+
+export type PageMeta = Pick<UserPage, 'system' | 'phase'>;

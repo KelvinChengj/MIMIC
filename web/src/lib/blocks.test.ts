@@ -1,75 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { conditionsFromRules, evaluateLamp, nextVarName } from './blocks';
-import { defaultRules } from '../state/RulesContext';
-import { ALL_TAGS, TAG_BY_KEY } from './blocks';
-import type { LampProps } from '../types';
+import { evaluateLamp, findVTag, lampVTag, type TagIndex } from './blocks';
 
-const base = (over: Partial<LampProps>): LampProps => ({
-  vars: [], valueExpr: '', unit: '', redExpr: '', yellowExpr: '', ...over,
-});
-const vars = [
-  { name: 'A', site: 'f18p2', tag: 'UPW-POL-02.TOC' },
-  { name: 'B', site: 'f18p2', tag: 'UPW-POL-03.RES' },
-];
-const getter = (m: Record<string, number | null>) => (_s: string, tag: string) => m[tag] ?? null;
+const UPW = { site: 'f18p2', name: 'F18P2.UPW.LAMP' };
+const index = (rows: [string, number | null][]): TagIndex => new Map(rows.map(([k, value]) => [k, { value }]));
 
-describe('evaluateLamp', () => {
-  const vals = { 'UPW-POL-02.TOC': 3.4, 'UPW-POL-03.RES': 18.2 };
-  it('紅燈條件成立 → 紅，並說明代入的數值', () => {
-    const r = evaluateLamp(base({ vars, redExpr: 'A > 3 or B < 17.5', yellowExpr: 'A > 1' }), getter(vals));
-    expect(r.status).toBe('red');
-    expect(r.message).toBe('紅燈條件成立：3.4 > 3 or 18.2 < 17.5');
+describe('evaluateLamp：virtual tag 的值就是燈號代碼', () => {
+  it('2 紅、1 黃、0 綠', () => {
+    expect(evaluateLamp(UPW, index([['f18p2|F18P2.UPW.LAMP', 2]]))).toMatchObject({ status: 'red', reason: 'ok', text: '異常', value: 2 });
+    expect(evaluateLamp(UPW, index([['f18p2|F18P2.UPW.LAMP', 1]])).status).toBe('yellow');
+    expect(evaluateLamp(UPW, index([['f18p2|F18P2.UPW.LAMP', 0]])).status).toBe('green');
   });
-  it('紅不成立、黃成立 → 黃', () => {
-    const r = evaluateLamp(base({ vars, redExpr: 'A > 5', yellowExpr: 'A > 1 and B > 18' }), getter(vals));
-    expect(r.status).toBe('yellow');
+  it('沒有值、或值不在代碼表上 → 灰', () => {
+    expect(evaluateLamp(UPW, index([['f18p2|F18P2.UPW.LAMP', null]]))).toMatchObject({ status: 'gray', reason: 'nodata' });
+    expect(evaluateLamp(UPW, index([['f18p2|F18P2.UPW.LAMP', 7]])).status).toBe('gray');
+    expect(evaluateLamp(UPW, index([])).status).toBe('gray');
   });
-  it('都不成立 → 綠', () => {
-    expect(evaluateLamp(base({ vars, redExpr: 'A > 5', yellowExpr: 'A > 4' }), getter(vals)).status).toBe('green');
+  it('沒選 virtual tag → 灰「尚未選擇」；上游沒有 → 無效', () => {
+    expect(evaluateLamp(undefined, index([]))).toMatchObject({ status: 'gray', reason: 'empty' });
+    expect(evaluateLamp({ site: 'f18p2', name: 'NOPE' }, index([]))).toMatchObject({ status: 'gray', reason: 'invalid' });
   });
-  it('只設紅燈條件也可以', () => {
-    expect(evaluateLamp(base({ vars, redExpr: 'A > 5' }), getter(vals)).status).toBe('green');
-  });
-  it('尚未設定條件 → 灰', () => {
-    const r = evaluateLamp(base({ vars }), getter(vals));
-    expect([r.status, r.reason]).toEqual(['gray', 'unset']);
-  });
-  it('資料點無資料 → 灰', () => {
-    const r = evaluateLamp(base({ vars, redExpr: 'A > 3' }), getter({ 'UPW-POL-03.RES': 18 }));
-    expect([r.status, r.reason]).toEqual(['gray', 'nodata']);
-  });
-  it('尚未選擇 Tag 的資料點視為無資料', () => {
-    const r = evaluateLamp(base({ vars: [{ name: 'A' }], redExpr: 'A > 3' }), getter({}));
-    expect(r.reason).toBe('nodata');
-  });
-  it('公式有誤 → 灰並帶錯誤訊息', () => {
-    const r = evaluateLamp(base({ vars, redExpr: 'A >' }), getter(vals));
-    expect([r.status, r.reason]).toEqual(['gray', 'error']);
-    expect(r.message).toContain('還沒寫完');
-  });
-  it('顯示值算式', () => {
-    const r = evaluateLamp(base({ vars, valueExpr: '(A + B) / 2', unit: 'x', redExpr: 'A > 5' }), getter(vals));
-    expect([r.display, r.unit]).toEqual(['10.8', 'x']);
-  });
-  it('單一資料點且沒寫算式 → 直接顯示該點數值與單位', () => {
-    const r = evaluateLamp(base({ vars: [vars[0]], redExpr: 'A > 3' }), getter(vals));
-    expect([r.display, r.unit]).toEqual(['3.4', 'ppb']);
+  it('有效的 virtual tag 帶出說明與組成的 InSQL tag', () => {
+    const r = evaluateLamp(UPW, index([]));
+    expect(r.info?.desc).toBe('F18P2 廠區 超純水燈號');
+    expect(r.info?.sources).toHaveLength(8);
   });
 });
 
-describe('其他', () => {
-  it('nextVarName 補第一個沒用過的字母', () => {
-    expect(nextVarName([])).toBe('A');
-    expect(nextVarName([{ name: 'A' }, { name: 'C' }])).toBe('B');
-  });
-  it('可選資料點涵蓋所有廠區', () => {
-    expect(new Set(ALL_TAGS.map((t) => t.siteId)).size).toBe(4);
-    expect(ALL_TAGS.length).toBe(TAG_BY_KEY.size);
-  });
-  it('由系統門檻帶出條件算式', () => {
-    const tag = TAG_BY_KEY.get('f18p2|UPW-POL-02.TOC')!;
-    expect(conditionsFromRules('A', tag, defaultRules())).toEqual({ redExpr: 'A > 3', yellowExpr: 'A > 1' });
-    const v = TAG_BY_KEY.get('f18p1|PWR-TR1.VLT')!;
-    expect(conditionsFromRules('B', v, defaultRules()).redExpr).toBe('B > 405 or B < 355');
-  });
+describe('lampVTag：舊資料轉換', () => {
+  it('有 vtag 時直接用', () => expect(lampVTag({ vtag: UPW })).toEqual(UPW));
+  it('舊版「整個情境」轉成該廠區 × 系統的 virtual tag', () => expect(lampVTag({ source: { site: 'f18p2', system: 'upw' } })).toEqual(UPW));
+  it('舊版「選取 Tag」沒有對應的 virtual tag', () => expect(lampVTag({ tags: [{ site: 'f18p2', tag: 'UPW-POL-02.TOC' }] })).toBeUndefined());
+});
+
+describe('findVTag：依名稱找 virtual tag', () => {
+  it('不分大小寫、去掉空白', () => expect(findVTag('f18p2', ' f18p2.upw.lamp ')?.key).toBe('f18p2|F18P2.UPW.LAMP'));
+  it('依廠區：別的廠區的名稱找不到', () => expect(findVTag('f18p1', 'F18P2.UPW.LAMP')).toBeUndefined());
 });
