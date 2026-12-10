@@ -5,10 +5,14 @@
 ```bash
 cd web
 npm install
-npm run dev        # http://localhost:5173
-npm test           # 燈號判定邏輯單元測試（vitest）
-npm run build      # tsc 型別檢查 + 正式建置到 dist/
+npm run dev           # http://localhost:5173
+npm test              # 單元測試（vitest）
+npm run build         # tsc 型別檢查 + 正式建置到 dist/
+npm run e2e           # 瀏覽器流程測試（需先 npm run dev；Playwright 設定見 docs/TESTING.md）
+npm run build:single  # 單檔展示版 dist/mimic-demo.html（claude.ai Artifact 用）
 ```
+
+> 接手開發（人或 AI agent）請先讀根目錄的 [`AGENTS.md`](../AGENTS.md)，架構、決策、API 規劃、驗證方式在 [`docs/`](../docs/)。
 
 ## 兩層架構
 

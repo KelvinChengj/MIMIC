@@ -9,7 +9,11 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:single": "VITE_HASH=1 vite build --base ./ && python3 scripts/build-single.py dist/mimic-demo.html",
+    "sandbox": "node scripts/sandbox-server.mjs dist/mimic-demo.html",
+    "e2e": "node e2e/run-all.mjs",
+    "e2e:sandbox": "node e2e/sandbox-flow.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
