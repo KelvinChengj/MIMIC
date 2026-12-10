@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { pageHost } from '../blocks/host';
 import { BlockDetail, BlockDialog } from '../components/BlockDialog';
@@ -23,7 +23,7 @@ import { LAYER_META, LayerChip } from '../components/LayerChip';
  * 自建頁面與內建燈號牆頁面（page.builtin）共用；內建頁面可以改名（可恢復預設名稱），但不能刪除。
  */
 export function UserPageView({ page, edit }: { page: UserPage; edit: boolean }) {
-  const { addBlock, updateBlock, moveBlock, removeBlock, duplicateBlock, renamePage, deletePage, setPageMeta, setBackground } = useUserPages();
+  const { addBlock, updateBlock, removeBlock, duplicateBlock, moveBlocks, removeBlocks, duplicateBlocks, resizeBlocks, undo, redo, canUndo, canRedo, renamePage, deletePage, setPageMeta, setBackground } = useUserPages();
   const { removeSlug } = useFavorites();
   const { showToast } = useUi();
   const navigate = useNavigate();
@@ -36,6 +36,21 @@ export function UserPageView({ page, edit }: { page: UserPage; edit: boolean }) 
   const meta = LAYER_META[layer];
   // 內建頁面也能改名；記住預設名稱，清空或按「恢復預設名稱」時用
   const defaultTitle = page.builtin ? pageBySlug(page.slug)?.title : undefined;
+
+  // 編輯模式：Ctrl／⌘+Z 復原、Ctrl／⌘+Shift+Z 或 Ctrl+Y 重做（輸入框與對話框裡交給瀏覽器）
+  useEffect(() => {
+    if (!edit) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!(e.ctrlKey || e.metaKey) || document.querySelector('[role="dialog"]')) return;
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(page.slug); }
+      else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(page.slug); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [edit, page.slug, undo, redo]);
 
   const open = page.blocks.find((b) => b.id === openId);
   const add = (type: string) => setOpenId(addBlock(page.slug, type));
@@ -54,10 +69,13 @@ export function UserPageView({ page, edit }: { page: UserPage; edit: boolean }) 
       edit={edit}
       host={host}
       onOpen={setOpenId}
-      onMove={(id, x, y) => moveBlock(page.slug, id, x, y)}
       onResize={(id, size) => updateBlock(page.slug, id, { size })}
       onDuplicate={(id) => duplicateBlock(page.slug, id)}
       onDelete={(id) => removeBlock(page.slug, id)}
+      onMoveMany={(moves) => moveBlocks(page.slug, moves)}
+      onResizeMany={(ids, size) => resizeBlocks(page.slug, ids, size)}
+      onDuplicateMany={(ids) => duplicateBlocks(page.slug, ids)}
+      onDeleteMany={(ids) => removeBlocks(page.slug, ids)}
       empty={
         edit ? (
           <>
@@ -114,9 +132,11 @@ export function UserPageView({ page, edit }: { page: UserPage; edit: boolean }) 
               <span className="mode-pill">編輯模式</span>
             </>
           }
-          sub={`${meta.label}：${meta.hint}。從積木庫加入積木，拖曳擺放；點一下選取後可切換小、中、大，點兩下編輯。變更自動儲存`}
+          sub={`${meta.label}：${meta.hint}。從積木庫加入積木，拖曳擺放；Shift 加點或在空白處框選可多選、整組拖曳；點兩下編輯。變更自動儲存`}
           actions={
             <>
+              <button className="btn" onClick={() => undo(page.slug)} disabled={!canUndo(page.slug)} title="復原（Ctrl／⌘+Z）">↶ 復原</button>
+              <button className="btn" onClick={() => redo(page.slug)} disabled={!canRedo(page.slug)} title="重做（Ctrl／⌘+Shift+Z）">↷ 重做</button>
               {dangerBtn}
               <Link className="btn btn--primary" to={`/p/${page.slug}`}>完成</Link>
             </>
