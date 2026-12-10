@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { pageHost } from '../blocks/host';
+import { HostPageContext } from '../blocks/HostPage';
 import { BlockDetail, BlockDialog } from '../components/BlockDialog';
 import { BackgroundPanel } from '../components/BackgroundPanel';
 import { BlockLibrary } from '../components/BlockLibrary';
@@ -23,7 +24,7 @@ import { LAYER_META, LayerChip } from '../components/LayerChip';
  * 自建頁面與內建燈號牆頁面（page.builtin）共用；內建頁面可以改名（可恢復預設名稱），但不能刪除。
  */
 export function UserPageView({ page, edit }: { page: UserPage; edit: boolean }) {
-  const { addBlock, updateBlock, removeBlock, duplicateBlock, moveBlocks, removeBlocks, duplicateBlocks, resizeBlocks, undo, redo, canUndo, canRedo, renamePage, deletePage, setPageMeta, setBackground } = useUserPages();
+  const { addBlock, updateBlock, reshapeBlock, removeBlock, duplicateBlock, moveBlocks, removeBlocks, duplicateBlocks, resizeBlocks, undo, redo, canUndo, canRedo, renamePage, deletePage, setPageMeta, setBackground } = useUserPages();
   const { removeSlug } = useFavorites();
   const { showToast } = useUi();
   const navigate = useNavigate();
@@ -76,6 +77,7 @@ export function UserPageView({ page, edit }: { page: UserPage; edit: boolean }) 
       onResizeMany={(ids, size) => resizeBlocks(page.slug, ids, size)}
       onDuplicateMany={(ids) => duplicateBlocks(page.slug, ids)}
       onDeleteMany={(ids) => removeBlocks(page.slug, ids)}
+      onReshape={(id, w, h) => reshapeBlock(page.slug, id, w, h)}
       empty={
         edit ? (
           <>
@@ -102,7 +104,7 @@ export function UserPageView({ page, edit }: { page: UserPage; edit: boolean }) 
   );
 
   return (
-    <>
+    <HostPageContext.Provider value={page}>
       {edit ? (
         <PageHeader
           title={
@@ -182,6 +184,6 @@ export function UserPageView({ page, edit }: { page: UserPage; edit: boolean }) 
       {open && !edit && <BlockDetail block={open} onClose={() => setOpenId(null)} />}
       {copying && <CopyPageDialog page={page} onClose={() => setCopying(false)} />}
       {exporting && <ExportPageDialog page={page} onClose={() => setExporting(false)} />}
-    </>
+    </HostPageContext.Provider>
   );
 }

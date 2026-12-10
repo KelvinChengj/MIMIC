@@ -17,7 +17,8 @@
 - **燈號 = virtual tag 的值**：0 綠、1 黃、2 紅、其他或沒有值＝灰（`lib/status.ts` 的 `LAMP_CODE`）。前端不寫判燈條件。
 - **值班情境頁**（`layer: 'duty'`）：燈號積木綁一個 virtual tag；點燈號下鑽（讀回 InSQL tag 清單、數值、OOC／OOS）。
 - **戰情指揮官頁**（`layer: 'command'`）：值班情境燈號積木指向一個值班情境頁，顏色取該頁所有燈號最差；點了**進入該頁**，不下鑽。
-- **數值積木**顯示 InSQL tag 的數字（或兩個 tag 的比值），只顯示，不影響燈號。
+- **數值積木**顯示 InSQL tag 的數字（或兩個 tag 的比值），**量表**用儀表或橫條顯示，並畫出上游給的管制／規格界限；兩者只顯示，不影響燈號。
+- **燈號統計**數一頁或一組值班情境頁的紅黃綠灰各幾顆；**區域框**、**連結按鈕**是排版與導覽用。這四種都不影響燈號。
 - **頁面就是一份 JSON**：積木清單（種類、位置、尺寸、props）＋層級、System／Phase、可選底圖。內建頁面與自建頁面同一種格式、同一套編輯器。
 
 ## 2. 程式結構（`web/src/`）
@@ -38,6 +39,8 @@ lib/                  純函式（都有單元測試）
   blocks.ts           燈號積木判定（evaluateLamp）、virtual tag 查找
   pages.ts            層級、值班頁摘要、要取哪些 key（collectVTagKeys／collectTagKeys）、舊資料轉換
   value.ts            數值積木判定（evaluateValue）、千分位
+  gauge.ts            量表：自動刻度、界限色段與刻線、指針位置（evaluateGauge）
+  stats.ts            燈號統計：要數哪些頁（statsPages）、各色數量與異常清單（collectStats）
   pageJson.ts         頁面 JSON 匯出（exportPage）與匯入檢查（parsePageJson）
   copy.ts             複製頁面與換廠區（planCopy）
   arrange.ts          多選整組移動（groupMoves）、框選（blocksInRect）
@@ -46,12 +49,13 @@ lib/                  純函式（都有單元測試）
 
 blocks/               積木系統（見 blocks/README.md）
   registry.ts         註冊、取得定義、積木庫分組、建立新積木
-  index.ts            註冊內建積木：lamp、duty、value、text
+  index.ts            註冊內建積木：lamp、duty、stats、value、gauge、text、frame、link
   types.ts            BlockDefinition 介面
   layout.ts           尺寸倍率 SCALE、格線 GRID=10、找空位、畫布範圍
   builtin.ts          ★ 內建頁面的預設版面（系統燈號牆、指揮官、南科、子系統、無塵室、水平衡、高壓單線圖）
   backgrounds.ts      內建底圖（程式畫的 SVG）、地圖大標題、燈號位置幾何
-  lamp/ duty/ value/ text/   各積木的呈現與編輯器
+  HostPage.tsx        積木所在頁面的 Context（燈號統計的「這一頁」）
+  lamp/ duty/ stats/ value/ gauge/ text/ frame/ link/   各積木的呈現與編輯器
 
 state/                React Context
   FdmContext.tsx      ★ 取值時機：開頁一次、按重新整理一次、編輯時補查剛選的；下鑽讀回
@@ -109,9 +113,13 @@ PageBlock<P> { id, type, title, size: 'S'|'M'|'L', x, y, props: P }
 | `lamp` 燈號 | `{ vtag?: { site, name } }`（`source` 為舊版欄位，讀取時轉換） | 值班 | 該燈 |
 | `duty` 值班情境燈號 | `{ page: slug }` | 指揮官 | 該頁最差 |
 | `value` 數值 | `{ mode: 'single'｜'ratio', a?: {site, tag}, b?, unit?, decimals? }` | 兩層 | 無 |
+| `gauge` 量表 | `{ style: 'arc'｜'bar', tag?: {site, tag}, min?, max?, unit?, decimals? }` | 兩層 | 無 |
+| `stats` 燈號統計 | `{ scope: 'self'｜'pages', pages?: slug[] }` | 兩層 | 無 |
+| `frame` 區域框 | `{ w, h, tone: 'neutral'｜'blue'｜'green'｜'amber'｜'red', line: 'dashed'｜'solid' }` | 兩層 | 無 |
+| `link` 連結按鈕 | `{ target: 'page'｜'url', page?: slug, url?: 'https://…' }` | 兩層 | 無 |
 | `text` 文字 | `{ text }` | 兩層 | 無 |
 
-尺寸：燈號類 `S/M/L` = 96×88 的 0.5／1／2 倍（小只有燈）；數值積木 128×40／184×72／272×112；文字依內容。
+尺寸：燈號類 `S/M/L` = 96×88 的 0.5／1／2 倍（小只有燈）；數值積木 128×40／184×72／272×112；量表 128×64／184×128／272×184；燈號統計 168×40／240×88／320×144；連結按鈕 120×36／184×48／272×64；文字依內容；區域框由 `w／h` 決定（小中大只改標籤字級）。
 
 ### localStorage
 
@@ -126,7 +134,7 @@ PageBlock<P> { id, type, title, size: 'S'|'M'|'L', x, y, props: P }
 
 ## 5. 取值流程（`state/FdmContext.tsx`）
 
-1. **開頁**：收集所有頁面燈號用到的 virtual tag（去重），呼叫一次 `fetchLamps`；收集數值積木用到的 InSQL tag，呼叫一次 `fetchTagValues`。結果放在 `snapshot`（`readings`、`tags`）。
+1. **開頁**：收集所有頁面燈號用到的 virtual tag（去重），呼叫一次 `fetchLamps`；收集數值、量表積木用到的 InSQL tag，呼叫一次 `fetchTagValues`。結果放在 `snapshot`（`readings`、`tags`）。
 2. **按重新整理**（頂欄或下鑽頁）：重做一次，下鑽暫存一併清掉。
 3. **編輯時剛選的 tag**：`lookup`／`lookupTags` 只補查沒有的那幾個。
 4. **下鑽**：進入下鑽頁時 `fetchVTagDetail` 一次，暫存到下次重新整理。

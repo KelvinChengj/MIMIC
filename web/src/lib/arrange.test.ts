@@ -42,3 +42,14 @@ describe('框選', () => {
     expect(blocksInRect(blocks, { x: 170, y: 165, w: -40, h: -40 }, fp)).toEqual(['b']);
   });
 });
+
+describe('框選背景積木', () => {
+  it('區域框要整個框進去才選到，其他積木碰到就算', () => {
+    const frame: PageBlock = { id: 'f', type: 'frame', title: '', size: 'M', x: 0, y: 0, props: {} };
+    const all = [frame, blk('a', 24, 30)];
+    const size = (b: PageBlock) => (b.type === 'frame' ? { w: 300, h: 200 } : { w: 96, h: 88 });
+    const whole = (b: PageBlock) => b.type === 'frame';
+    expect(blocksInRect(all, { x: 10, y: 10, w: 50, h: 50 }, size, whole)).toEqual(['a']);
+    expect(blocksInRect(all, { x: -5, y: -5, w: 320, h: 220 }, size, whole)).toEqual(['f', 'a']);
+  });
+});

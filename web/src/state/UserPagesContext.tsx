@@ -33,6 +33,8 @@ interface UserPagesValue {
   undo: (slug: string) => void;
   redo: (slug: string) => void;
   canUndo: (slug: string) => boolean;
+  /** 改區域框等積木的寬高（列入復原） */
+  reshapeBlock: (slug: string, id: string, w: number, h: number) => void;
   canRedo: (slug: string) => boolean;
 }
 
@@ -131,6 +133,8 @@ export function UserPagesProvider({ children }: { children: ReactNode }) {
       },
       updateBlock: (slug, id, patch) =>
         (Object.keys(patch).every((k) => LAYOUT_KEYS.has(k)) ? change : patchPage)(slug, (p) => ({ ...p, blocks: p.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)) })),
+      reshapeBlock: (slug, id, w, h) =>
+        change(slug, (p) => ({ ...p, blocks: p.blocks.map((b) => (b.id === id ? { ...b, props: { ...(b.props as object), w, h } } : b)) })),
       removeBlock: (slug, id) => change(slug, (p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== id) })),
       duplicateBlock: (slug, id) => {
         const all = find(slug)?.blocks ?? [];

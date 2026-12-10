@@ -11,7 +11,8 @@ blocks/
   BlockView.tsx   BlockRender（依 type 找到元件）
   host.ts         積木的連結（下鑽、進入其他頁面）
   builtin.ts      內建頁面的預設版面（值班情境、戰情指揮官）
-  lamp/ duty/ value/ text/   各積木種類：定義 + 呈現 + 編輯器
+  HostPage.tsx    積木所在的頁面（燈號統計的「這一頁」用）
+  lamp/ duty/ stats/ value/ gauge/ text/ frame/ link/   各積木種類：定義 + 呈現 + 編輯器
 ```
 
 ## 內建頁面也是積木畫布
@@ -39,7 +40,11 @@ blocks/
 | `lamp` | 燈號 | 值班情境 | 綁一個 virtual tag，值就是燈號代碼；點了下鑽 InSQL tag 清單 | 該燈 |
 | `duty` | 值班情境燈號 | 戰情指揮官 | 代表一個值班情境頁，取該頁燈號最差；點了進入該頁 | 該值班情境 |
 | `value` | 數值 | 兩層 | 顯示 InSQL tag 的數字＋文字（`mode: 'single'`），或兩個 tag 的比值 `A / B`（`mode: 'ratio'`）；tag OOS 紅、OOC 黃 | 無（只顯示） |
+| `stats` | 燈號統計 | 兩層 | 數「這一頁」或指定值班情境頁裡紅、黃、綠、灰燈號各幾顆；點了列出紅黃灰的燈，可下鑽 | 無（避免重複計算） |
+| `gauge` | 量表 | 兩層 | 半圓儀表或橫條顯示 InSQL tag 的值，刻度上畫出上游給的管制（OOC）、規格（OOS）界限；顏色依 OOS／OOC 旗標 | 無（只顯示） |
 | `text` | 文字 | 兩層 | 標題或備註 | 無 |
+| `frame` | 區域框 | 兩層 | 有標籤的框，把相關積木圈成一區；畫在其他積木下面，大小由 `props.w／h` 決定，可拖曳右下角調整 | 無 |
+| `link` | 連結按鈕 | 兩層 | 前往另一個 MIMIC 頁面（`target: 'page'`）或外部網址（`target: 'url'`，只接受 http／https，開新分頁） | 無 |
 
 `layers` 決定積木庫在哪個層級的頁面列出（不寫＝兩層都可用）；`inLibrary: false` 的積木仍然註冊，只是積木庫不列出。
 
@@ -48,16 +53,19 @@ blocks/
 1. 建立 `blocks/<名稱>/index.tsx`，匯出一個 `BlockDefinition<Props>`：
 
 ```tsx
+// 實際例子見 blocks/gauge/index.tsx
 export const gaugeBlock: BlockDefinition<GaugeProps> = {
   type: 'gauge',                       // 唯一識別
-  label: '量表', description: '…', category: '資料',   // 積木庫分組
+  label: '量表', description: '…', category: '數值',   // 積木庫分組
   icon: <GaugeIcon />,
-  defaultProps: () => ({ tag: undefined }),
+  defaultProps: () => ({ style: 'arc' }),
   defaultTitle: (n) => `量表 ${n}`,
-  footprint: (b) => ({ S: { w: 120, h: 96 }, M: { w: 180, h: 140 }, L: { w: 260, h: 200 } }[b.size]),
+  fixedHeight: true,
+  footprint: (b) => GAUGE_SIZE[b.size],
   Render: GaugeRender,                 // 檢視、編輯、預覽共用
   Editor: GaugeEditor,                 // 編輯對話框裡的設定表單
-  status: (b, env) => /* 紅黃綠灰，或不寫 */,
+  Explain: GaugeExplain,               // 檢視頁點了顯示來源 tag
+  // status: 有燈號意義才寫（量表只顯示，所以不寫）
 };
 ```
 
@@ -85,3 +93,7 @@ export const gaugeBlock: BlockDefinition<GaugeProps> = {
 - 編輯對話框裡需要共用、但不存進頁面的暫時狀態，可以用 `EditorProvider` 包住整個對話框（目前內建積木沒有使用）。
 - 想在檢視頁點了顯示「判斷過程」就提供 `Explain`；沒有燈號意義就不要寫 `status`。
 - 系統裡沒有註冊的 `type`（例如日後移除了某種積木）會顯示提示卡，不會讓整頁壞掉。
+- **背景積木**（`backdrop: true`，例如區域框）：畫布先畫它們，其他積木疊在上面；編輯時只有標籤與邊框接收點擊，框內空白處仍可框選，框選時要整個框進去才會選到它。
+- **可改寬高**（`reshape: { min, max }`）：單選時右下角出現把手，拖曳後把寬高存進 `props.w／props.h`（列入復原）。`footprint` 要回傳這兩個值。
+- 需要知道積木在哪一頁（例如燈號統計的「這一頁」）時用 `useHostPage()`；預覽與檢視都由 `UserPageView` 提供。
+- 新積木要取 InSQL tag 的值時，在 `lib/pages.ts` 的 `collectTagKeys` 收集，才會併進開頁與重新整理的批次取值。

@@ -36,8 +36,8 @@
 | U2 | `GET /fdm/vtags/{site}/{name}/detail` | 下鑽：這顆燈由哪些 InSQL tag 組成，各自的值、單位、OOC、OOS | 下鑽頁、Refresh Values |
 | U3 | `GET /fdm/vtags?site=&q=&cursor=` | virtual tag 主檔與搜尋 | 燈號編輯器、複製換廠區、JSON 匯入檢查、/vtags |
 | U4 | `GET /fdm/master` | 廠區與系統主檔 | System／Phase 選單、Explore 篩選 |
-| U5 | `POST /insql/tags:values` | 批次取 InSQL tag 最新值與 OOC／OOS | 數值積木（開頁、重新整理） |
-| U6 | `GET /insql/tags?site=&q=&cursor=` | InSQL tag 主檔與搜尋（名稱、說明、單位、小數位） | 數值積木編輯器、JSON 匯入檢查 |
+| U5 | `POST /insql/tags:values` | 批次取 InSQL tag 最新值與 OOC／OOS | 數值、量表積木（開頁、重新整理） |
+| U6 | `GET /insql/tags?site=&q=&cursor=` | InSQL tag 主檔與搜尋（名稱、說明、單位、小數位、**管制與規格界限**） | 數值、量表積木編輯器、JSON 匯入檢查；量表用界限畫刻度 |
 
 U5 可以和 U2 合併成「依 tag 名稱查最新值」，看上游方便。
 
@@ -52,6 +52,10 @@ U5 可以和 U2 合併成「依 tag 名稱查最新值」，看上游方便。
 { "at": "2026-12-10T13:50:24+08:00",
   "tags": [{ "name": "UPW-POL-02.TOC", "desc": "拋光 02 出水 TOC", "value": 3.4, "unit": "ppb",
              "decimals": 1, "isOOC": false, "isOOS": true, "at": "2026-12-10T13:50:10+08:00" }] }
+
+// U6 回應的一筆（量表需要界限；沒有界限的 tag 給空物件）
+{ "site": "f18p2", "name": "UPW-POL-02.TOC", "desc": "拋光 02 出水 TOC", "unit": "ppb", "decimals": 1,
+  "limits": { "oocHigh": 1.0, "oosHigh": 3.0 } }
 
 // U5 請求／回應
 { "keys": [{ "site": "f18p2", "tag": "HV-MTR1.KW" }] }

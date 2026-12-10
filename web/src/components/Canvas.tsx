@@ -25,6 +25,10 @@ interface FrameProps {
   onResize: (size: BlockSize) => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** 地圖模式的縮放倍率（拖曳距離要換回畫布座標） */
+  scale: number;
+  /** 可改寬高的積木（區域框）拖曳右下角後 */
+  onReshape: (w: number, h: number) => void;
 }
 
 /**
@@ -32,10 +36,37 @@ interface FrameProps {
  * 內容一律交給積木自己的 Render，所以任何積木種類都能放上畫布。
  * 選取與拖曳（含多選、整組移動）由 Canvas 統一處理。
  */
-function BlockFrame({ block, host, edit, selected, single, pos, dragging, onPress, onFocusSelect, onOpen, onResize, onDuplicate, onDelete }: FrameProps) {
-  const def = getBlockDef(block.type);
+function BlockFrame({ block: saved, host, edit, selected, single, pos, dragging, onPress, onFocusSelect, onOpen, onResize, onDuplicate, onDelete, scale, onReshape }: FrameProps) {
+  const def = getBlockDef(saved.type);
+  // 拖曳右下角改大小時先用預覽的寬高，放開才存
+  const [shape, setShape] = useState<{ w: number; h: number } | null>(null);
+  const block = shape ? { ...saved, props: { ...(saved.props as object), ...shape } } : saved;
   const fp = footprintOf(block);
   const [confirm, setConfirm] = useState(false);
+
+  const startReshape = (e: PointerEvent<HTMLSpanElement>) => {
+    const lim = def?.reshape;
+    if (!lim || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const x0 = e.clientX, y0 = e.clientY, w0 = fp.w, h0 = fp.h;
+    const size = (ev: { clientX: number; clientY: number }) => ({
+      w: Math.min(lim.max.w, Math.max(lim.min.w, Math.round((w0 + (ev.clientX - x0) / scale) / GRID) * GRID)),
+      h: Math.min(lim.max.h, Math.max(lim.min.h, Math.round((h0 + (ev.clientY - y0) / scale) / GRID) * GRID)),
+    });
+    let last = { w: w0, h: h0 };
+    const onMove = (ev: globalThis.PointerEvent) => setShape((last = size(ev)));
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      setShape(null);
+      if (last.w !== w0 || last.h !== h0) onReshape(last.w, last.h);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
 
   useEffect(() => { if (!selected) setConfirm(false); }, [selected]);
 
@@ -53,7 +84,7 @@ function BlockFrame({ block, host, edit, selected, single, pos, dragging, onPres
 
   return (
     <div
-      className={`cb ${edit ? 'cb--edit' : ''} ${selected ? 'is-selected' : ''} ${dragging ? 'is-dragging' : ''}`}
+      className={`cb ${edit ? 'cb--edit' : ''} ${def?.backdrop ? 'cb--back' : ''} ${selected ? 'is-selected' : ''} ${dragging || shape ? 'is-dragging' : ''}`}
       style={{ left: x, top: y, width: fp.w, height: def?.fixedHeight ? fp.h : undefined }}
       data-id={block.id}
       data-type={block.type}
@@ -73,6 +104,10 @@ function BlockFrame({ block, host, edit, selected, single, pos, dragging, onPres
       {edit && (
         <>
           <span className="cb__size" aria-hidden="true">{SIZE_LABEL[block.size]}</span>
+          {single && def?.reshape && (
+            <span className="cb__grip" data-no-drag aria-hidden="true" title={`拖曳改變大小（目前 ${fp.w} × ${fp.h}）`} onPointerDown={startReshape} />
+          )}
+          {shape && <span className="cb__dim" aria-hidden="true">{fp.w} × {fp.h}</span>}
           {single && (
             /* 工具列和積木之間有一條透明的「橋」(::before)，滑鼠從積木移到工具列不會因為經過空隙而中斷 */
             <div className="cb__tools" data-no-drag role="toolbar" aria-label={`${name}的工具列`} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setConfirm(false)}>
@@ -126,6 +161,8 @@ function SelectionBar({ blocks, onResize, onDuplicate, onDelete, onClear }: {
 
 interface CanvasProps {
   blocks: PageBlock[];
+  /** 可改寬高的積木（區域框）拖曳右下角後 */
+  onReshape?: (id: string, w: number, h: number) => void;
   edit: boolean;
   host: BlockHost;
   empty: ReactNode;
@@ -154,7 +191,7 @@ const typing = (t: EventTarget | null) => {
   return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 };
 
-export function Canvas({ blocks, edit, host, empty, onOpen, onResize, onDuplicate, onDelete, onMoveMany, onResizeMany, onDuplicateMany, onDeleteMany, background }: CanvasProps) {
+export function Canvas({ blocks, edit, host, empty, onOpen, onResize, onDuplicate, onDelete, onMoveMany, onResizeMany, onDuplicateMany, onDeleteMany, onReshape, background }: CanvasProps) {
   const ext = canvasExtent(blocks, footprintOf);
   const [picked, setPicked] = useState<string[]>([]);
   // 已不存在的積木（刪除、復原）自動排除
@@ -274,7 +311,7 @@ export function Canvas({ blocks, edit, host, empty, onOpen, onResize, onDuplicat
       const p = at(ev);
       const rect = normalizeRect({ x: p0.x, y: p0.y, w: p.x - p0.x, h: p.y - p0.y });
       setMarquee(rect);
-      const hit = blocksInRect(live.current.blocks, rect, footprintOf);
+      const hit = blocksInRect(live.current.blocks, rect, footprintOf, (b) => !!getBlockDef(b.type)?.backdrop);
       setPicked([...base, ...hit.filter((id) => !base.includes(id))]);
     };
     const onUp = () => {
@@ -292,7 +329,9 @@ export function Canvas({ blocks, edit, host, empty, onOpen, onResize, onDuplicat
   const preview = useMemo(() => (delta ? new Map(groupMoves(blocks, delta.ids, delta.dx, delta.dy).map((m) => [m.id, m])) : null), [delta, blocks]);
   const multi = edit && selected.length > 1;
 
-  const frames = blocks.map((b) => (
+  // 背景積木（區域框）先畫，其他積木疊在上面
+  const ordered = useMemo(() => [...blocks.filter((b) => getBlockDef(b.type)?.backdrop), ...blocks.filter((b) => !getBlockDef(b.type)?.backdrop)], [blocks]);
+  const frames = ordered.map((b) => (
     <BlockFrame
       key={b.id}
       block={b}
@@ -308,6 +347,8 @@ export function Canvas({ blocks, edit, host, empty, onOpen, onResize, onDuplicat
       onResize={(s) => onResize(b.id, s)}
       onDuplicate={() => onDuplicate(b.id)}
       onDelete={() => { setPicked([]); onDelete(b.id); }}
+      scale={scale}
+      onReshape={(w, h) => onReshape?.(b.id, w, h)}
     />
   ));
   const overlay = marquee && <div className="marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }} aria-hidden="true" />;

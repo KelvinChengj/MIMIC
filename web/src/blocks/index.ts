@@ -1,6 +1,10 @@
 import { dutyBlock } from './duty';
+import { frameBlock } from './frame';
+import { gaugeBlock } from './gauge';
 import { lampBlock } from './lamp';
+import { linkBlock } from './link';
 import { registerBlock } from './registry';
+import { statsBlock } from './stats';
 import type { BlockDefinition } from './types';
 import { textBlock } from './text';
 import { valueBlock } from './value';
@@ -14,6 +18,6 @@ let done = false;
 export function registerBuiltinBlocks() {
   if (done) return;
   done = true;
-  const builtin: BlockDefinition<any>[] = [lampBlock, dutyBlock, valueBlock, textBlock];
+  const builtin: BlockDefinition<any>[] = [lampBlock, dutyBlock, statsBlock, valueBlock, gaugeBlock, textBlock, frameBlock, linkBlock];
   builtin.forEach((d) => registerBlock(d));
 }

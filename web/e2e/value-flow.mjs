@@ -32,7 +32,7 @@ await dlg.getByLabel('Phase').selectOption({ index: 2 });
 await dlg.getByRole('button', { name: '建立頁面' }).click();
 await p.waitForURL(/\/edit$/);
 const lib = p.getByRole('complementary', { name: '積木庫' });
-ok((await lib.locator('.lib-item__text b').allTextContents()).join() === '燈號,數值,文字', '值班頁積木庫：燈號、數值、文字');
+ok((await lib.locator('.lib-item__text b').allTextContents()).join() === '燈號,燈號統計,數值,量表,文字,區域框,連結按鈕', '值班頁積木庫：燈號、燈號統計、數值、量表、文字、區域框、連結按鈕');
 await lib.getByRole('button', { name: /新增數值積木/ }).click();
 ok((await dlg.locator('.be__stage .valblk').innerText()).includes('尚未選擇 InSQL tag'), '新的數值積木：提示尚未選擇');
 await dlg.getByRole('searchbox', { name: '搜尋 InSQL tag' }).fill('kW F18P2');
@@ -77,7 +77,7 @@ ok((await p.locator('.canvas .valblk').first().innerText()).includes('46,800'), 
 
 // ── 7. 指揮官層也能用；JSON 匯出包含數值積木
 await p.goto(base + '/p/stsp/edit');
-ok((await p.getByRole('complementary', { name: '積木庫' }).locator('.lib-item__text b').allTextContents()).join() === '值班情境燈號,數值,文字', '指揮官頁積木庫：值班情境燈號、數值、文字');
+ok((await p.getByRole('complementary', { name: '積木庫' }).locator('.lib-item__text b').allTextContents()).join() === '值班情境燈號,燈號統計,數值,量表,文字,區域框,連結按鈕', '指揮官頁積木庫：值班情境燈號取代燈號，其他相同');
 await p.goto(base + '/p/cleanroom-hvac');
 await p.getByRole('button', { name: /Export/ }).click();
 const json = JSON.parse(await dlg.getByLabel('頁面 JSON').inputValue());

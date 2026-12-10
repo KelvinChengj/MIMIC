@@ -1,6 +1,6 @@
 import { SITES, STSP, SYSTEMS, PAGES, stspSlug } from '../catalog/catalog';
 import { tagKey, VTAG_BY_KEY, vtagName } from '../lib/fdm';
-import type { BlockSize, DutyProps, Layer, LampProps, PageBackground, PageBlock, PageDef, UserPage, ValueProps } from '../types';
+import type { BlockSize, DutyProps, FrameProps, GaugeProps, Layer, LampProps, LinkProps, PageBackground, PageBlock, PageDef, StatsProps, UserPage, ValueProps } from '../types';
 import { bayRect, BUILTIN_BACKGROUNDS, builtinBackgroundId, CLEANROOM, MAP_TITLES, mauRect, POWER, powerLampAt, WATER, waterLampAt, type PowerNodeId, type WaterNodeId } from './backgrounds';
 import { textFootprint } from './text';
 
@@ -216,6 +216,85 @@ export function powerLayout(page: PageDef): PageBlock[] {
   })];
 }
 
+/**
+ * 元件展示（值班情境）：每種積木的小、中、大尺寸與紅、黃、綠、灰各種狀態，一頁看完。
+ * 用模擬資料裡固定的展示情境，所以顏色每次都一樣。
+ */
+export function galleryLayout(): PageBlock[] {
+  const out: PageBlock[] = [];
+  const frame = (id: string, title: string, x: number, y: number, w: number, h: number, tone: FrameProps['tone'] = 'blue', line: FrameProps['line'] = 'dashed') =>
+    out.push(mk(id, 'frame', { w, h, tone, line } satisfies FrameProps, { title, size: 'M', x, y }));
+  const text = (id: string, content: string, size: BlockSize, x: number, y: number) => out.push(mk(id, 'text', { text: content }, { size, x, y }));
+  const lamp = (id: string, title: string, site: string, sys: string, group: string | undefined, size: BlockSize, x: number, y: number) =>
+    out.push(mk(id, 'lamp', { vtag: { site, name: vtagName(site, sys, group) } } satisfies LampProps, { title, size, x, y }));
+  const value = (id: string, title: string, props: ValueProps, size: BlockSize, x: number, y: number) => out.push(mk(id, 'value', props, { title, size, x, y }));
+  const gauge = (id: string, title: string, props: GaugeProps, size: BlockSize, x: number, y: number) => out.push(mk(id, 'gauge', props, { title, size, x, y }));
+
+  text('title', '元件展示', 'L', 24, 20);
+  text('intro', '每種積木的小、中、大尺寸與\n紅、黃、綠、灰各種狀態；\nEdit 後點兩下積木看設定。', 'S', 200, 26);
+
+  // ── 燈號：四種狀態 × 三種尺寸
+  frame('f-lamp', '燈號 · 綁 virtual tag，點了下鑽', 24, 130, 920, 410);
+  const STATES: [string, string, string, string | undefined][] = [
+    ['紅：F18P2 拋光', 'f18p2', 'upw', 'POL'],
+    ['黃：F18P3 拋光', 'f18p3', 'upw', 'POL'],
+    ['綠：F18P1 拋光', 'f18p1', 'upw', 'POL'],
+    ['灰：F18P7 排氣', 'f18p7', 'exhaust', undefined],
+  ];
+  const COLOR = ['red', 'yellow', 'green', 'gray'];
+  text('cap-lamp-l', '大', 'S', 48, 244);
+  text('cap-lamp-m', '中', 'S', 48, 392);
+  text('cap-lamp-s', '小', 'S', 48, 482);
+  STATES.forEach(([title, site, sys, group], i) => {
+    lamp(`lamp-l-${COLOR[i]}`, title, site, sys, group, 'L', 100 + i * 208, 160);
+    lamp(`lamp-m-${COLOR[i]}`, title, site, sys, group, 'M', 100 + i * 112, 360);
+    lamp(`lamp-s-${COLOR[i]}`, title, site, sys, group, 'S', 100 + i * 64, 470);
+  });
+  text('duty-note', '「值班情境燈號」只能放在\n戰情指揮官頁：一顆燈＝\n一個值班情境頁，取最差。', 'S', 560, 366);
+  out.push(mk('link-overview', 'link', { target: 'page', page: 'overview' } satisfies LinkProps, { title: '看戰情指揮官範例', size: 'M', x: 560, y: 456 }));
+
+  // ── 燈號統計
+  frame('f-stats', '燈號統計 · 數紅黃綠灰各幾顆，點了列出異常的燈', 24, 580, 920, 220);
+  out.push(mk('stats-self', 'stats', { scope: 'self' } satisfies StatsProps, { title: '這一頁的燈號', size: 'L', x: 48, y: 614 }));
+  out.push(mk('stats-p2', 'stats', { scope: 'pages', pages: [stspSlug('f18p2', 'water'), stspSlug('f18p2', 'power'), stspSlug('f18p2', 'hvac')] } satisfies StatsProps, { title: 'F18P2 水電空調', size: 'M', x: 392, y: 614 }));
+  out.push(mk('stats-p1', 'stats', { scope: 'pages', pages: [stspSlug('f18p1', 'water'), stspSlug('f18p1', 'gas')] } satisfies StatsProps, { title: 'F18P1 水與氣體', size: 'S', x: 656, y: 614 }));
+  text('stats-note', '範圍可以是「這一頁」或指定幾個值班情境頁；\n只統計，不影響頁面燈號。', 'S', 392, 718);
+
+  // ── 數值
+  frame('f-value', '數值 · InSQL tag 的數字＋文字，只顯示、不影響燈號', 24, 830, 920, 200);
+  value('val-l', 'MTR-1 即時負載', { mode: 'single', a: { site: 'f18p2', tag: 'HV-MTR1.KW' } }, 'L', 48, 864);
+  value('val-ratio', 'FFU 運轉台數', { mode: 'ratio', a: { site: 'f18p2', tag: 'CR3F-FFU.RUN' }, b: { site: 'f18p2', tag: 'CR3F-FFU.TOTAL' } }, 'M', 348, 864);
+  value('val-red', 'F18P2 拋光 TOC', { mode: 'single', a: { site: 'f18p2', tag: 'UPW-POL-02.TOC' } }, 'M', 548, 864);
+  value('val-yellow', 'F18P3 拋光 TOC', { mode: 'single', a: { site: 'f18p3', tag: 'UPW-POL-03.TOC' } }, 'M', 748, 864);
+  value('val-s-green', 'F18P1 拋光電阻率', { mode: 'single', a: { site: 'f18p1', tag: 'UPW-POL-01.RES' } }, 'S', 348, 960);
+  value('val-s-red', 'F18P2 拋光 TOC', { mode: 'single', a: { site: 'f18p2', tag: 'UPW-POL-02.TOC' } }, 'S', 492, 960);
+  value('val-s-gray', 'F18P7 酸排負壓', { mode: 'single', a: { site: 'f18p7', tag: 'EXH-ACID-01.DP' } }, 'S', 636, 960);
+  text('val-note', '紅＝超出規格（OOS）\n黃＝超出管制（OOC）\n灰＝沒有資料', 'S', 780, 950);
+
+  // ── 量表
+  frame('f-gauge', '量表 · 指針是最新值，黃、紅區段是上游給的管制、規格界限', 24, 1070, 920, 260);
+  gauge('g-arc-red', 'F18P2 拋光 TOC', { style: 'arc', tag: { site: 'f18p2', tag: 'UPW-POL-02.TOC' } }, 'L', 48, 1104);
+  gauge('g-arc-yellow', 'F18P3 拋光 TOC', { style: 'arc', tag: { site: 'f18p3', tag: 'UPW-POL-03.TOC' } }, 'M', 348, 1104);
+  gauge('g-bar-yellow', 'MAU 03 送風溫度', { style: 'bar', tag: { site: 'f18p2', tag: 'MAU-03.TMP' } }, 'M', 548, 1104);
+  gauge('g-arc-green', 'F18P1 拋光電阻率', { style: 'arc', tag: { site: 'f18p1', tag: 'UPW-POL-01.RES' } }, 'M', 748, 1104);
+  gauge('g-s-yellow', 'F18P1 HF 液位', { style: 'bar', tag: { site: 'f18p1', tag: 'CHEM-HF-01.LVL' } }, 'S', 348, 1246);
+  gauge('g-s-green', 'F18P1 UPS 負載', { style: 'bar', tag: { site: 'f18p1', tag: 'PWR-UPS-A.LOAD' } }, 'S', 492, 1246);
+  gauge('g-s-gray', 'F18P7 酸排負壓', { style: 'bar', tag: { site: 'f18p7', tag: 'EXH-ACID-01.DP' } }, 'S', 636, 1246);
+  text('g-note', '半圓儀表或橫條；\n小尺寸一律是橫條。', 'S', 790, 1250);
+
+  // ── 版面：文字、區域框、連結按鈕
+  frame('f-layout', '版面 · 文字、區域框、連結按鈕', 24, 1370, 920, 210, 'neutral');
+  text('t-l', '大標題', 'L', 48, 1400);
+  text('t-m', '中標題', 'M', 48, 1460);
+  text('t-s', '小字備註：可以換行', 'S', 48, 1504);
+  frame('f-sample', '區域框（實線淡底）', 300, 1414, 240, 130, 'green', 'solid');
+  text('f-sample-note', '畫在其他積木下面，\n選取後拖曳右下角改大小', 'S', 318, 1450);
+  out.push(mk('link-l', 'link', { target: 'page', page: 'hv-supply' } satisfies LinkProps, { title: '高壓單線圖', size: 'L', x: 580, y: 1404 }));
+  out.push(mk('link-m', 'link', { target: 'page', page: 'cleanroom-hvac' } satisfies LinkProps, { title: '無塵室空調', size: 'M', x: 580, y: 1486 }));
+  out.push(mk('link-s', 'link', { target: 'page', page: 'water-balance' } satisfies LinkProps, { title: '水平衡圖', size: 'S', x: 780, y: 1492 }));
+  return out;
+}
+
 const PRESET_BG: Partial<Record<NonNullable<PageDef['preset']>, number>> = { cleanroom: 0, water: 1, power: 2 };
 
 const builtinBackground = (page: PageDef): PageBackground | undefined => {
@@ -246,6 +325,7 @@ export function builtinLayoutPage(slug: string): UserPage | undefined {
       : page.preset === 'cleanroom' ? cleanroomLayout(page)
       : page.preset === 'water' ? waterBalanceLayout(page)
       : page.preset === 'power' ? powerLayout(page)
+      : page.preset === 'gallery' ? galleryLayout()
       : layer === 'command' ? defaultCommandLayout() : defaultWallLayout(page);
     const background = builtinBackground(page);
     cached = { slug, title: page.title, blocks, createdAt: 0, builtin: true, layer, sizes: 2, ...(background && { background }) };

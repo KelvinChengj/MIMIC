@@ -22,6 +22,13 @@ await go('#/p/hv-supply', '.canvas__bg');
 ok((await p.locator('.cb[data-id="kw-mtr1"] .valblk').innerText()).replace(/\s+/g, ' ').includes('46,800 kW'), '數值積木：46,800 kW');
 await go('#/p/cleanroom-hvac', '.cb[data-id="ffu"]');
 ok((await p.locator('.cb[data-id="ffu"] .valblk').innerText()).replace(/\s+/g, ' ').includes('209 / 212 台'), '數值積木：209 / 212 台');
+// 元件展示：新積木在沙盒裡也正常（量表、燈號統計、連結按鈕走 HashRouter）
+await go('#/p/blocks-gallery', '.cb[data-id="stats-self"] .stats');
+ok((await p.locator('.cb[data-id="stats-self"]').innerText()).replace(/\s+/g, ' ').includes('3 紅 3 黃 3 綠 3 灰'), '元件展示：燈號統計 3 紅 3 黃 3 綠 3 灰');
+ok(await p.locator('.cb[data-id="g-arc-red"] .gauge--red').count() === 1, '元件展示：量表紅');
+await p.locator('.cb[data-id="link-m"] a').click();
+await p.waitForSelector('.canvas__bg');
+ok(/#\/p\/cleanroom-hvac$/.test(p.url()), '連結按鈕：前往無塵室空調');
 // 地圖頁多選整組移動與復原
 await go('#/p/hv-supply/edit', '.canvas__bg');
 const p0 = await pos();

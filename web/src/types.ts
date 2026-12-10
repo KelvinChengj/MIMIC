@@ -113,8 +113,8 @@ export interface PageDef {
   updatedRank?: number;
   /** 出現在 Explore 搜尋結果 */
   explore?: boolean;
-  /** 內建版面樣式：stsp＝南科戰情官總覽；subsystems＝單一廠區 × 系統的各子系統燈號；cleanroom＝無塵室地圖；water＝純水廢水水平衡拓樸圖；power＝台電受電到高壓迴路單線圖 */
-  preset?: 'stsp' | 'subsystems' | 'cleanroom' | 'water' | 'power';
+  /** 內建版面樣式：stsp＝南科戰情官總覽；subsystems＝單一廠區 × 系統的各子系統燈號；cleanroom＝無塵室地圖；water＝純水廢水水平衡拓樸圖；power＝台電受電到高壓迴路單線圖；gallery＝元件展示 */
+  preset?: 'stsp' | 'subsystems' | 'cleanroom' | 'water' | 'power' | 'gallery';
 }
 
 /** 積木尺寸：小 / 中 / 大 */
@@ -158,6 +158,56 @@ export interface ValueProps {
   unit?: string;
   /** 小數位；沒填用 tag 的設定 */
   decimals?: number;
+}
+
+/**
+ * 「量表」積木 (type: 'gauge')：用半圓儀表或橫條顯示一個 InSQL tag 的值，並標出管制、規格界限的位置。
+ * 界限由上游的 tag 主檔提供，前端只畫出來；顏色仍依上游判定的 OOC／OOS。只顯示，不影響燈號。
+ */
+export interface GaugeProps {
+  tag?: TagRef;
+  /** arc＝半圓儀表；bar＝橫條 */
+  style: 'arc' | 'bar';
+  /** 刻度範圍；沒填依界限與目前值自動決定 */
+  min?: number;
+  max?: number;
+  unit?: string;
+  decimals?: number;
+}
+
+/**
+ * 「燈號統計」積木 (type: 'stats')：數一組頁面裡紅、黃、綠、灰燈號各有幾顆，點了列出異常的燈。
+ * 只統計，不影響頁面燈號（避免和指揮官燈號重複計算）。
+ */
+export interface StatsProps {
+  /** self＝這一頁（值班頁數自己的燈號；指揮官頁數它引用的值班情境頁）；pages＝指定的值班情境頁 */
+  scope: 'self' | 'pages';
+  pages?: string[];
+}
+
+/** 「區域框」積木 (type: 'frame')：畫在其他積木下面的框，把相關積木圈成一區。只是排版用 */
+export interface FrameProps {
+  /** 框的大小（畫布像素；有底圖時是底圖像素） */
+  w: number;
+  h: number;
+  tone: 'neutral' | 'blue' | 'green' | 'amber' | 'red';
+  /** dashed＝虛線框；solid＝實線淡底 */
+  line: 'dashed' | 'solid';
+}
+
+/** 「連結按鈕」積木 (type: 'link')：點了前往另一個頁面或外部網址（http／https） */
+export interface LinkProps {
+  target: 'page' | 'url';
+  page?: string;
+  url?: string;
+}
+
+/** 上游 tag 主檔提供的界限：超出管制（OOC）與超出規格（OOS）的上下限 */
+export interface TagLimits {
+  oocLow?: number;
+  oocHigh?: number;
+  oosLow?: number;
+  oosHigh?: number;
 }
 
 /** 戰情指揮官層的「值班情境燈號」(type: 'duty')：指向一個值班情境頁 */

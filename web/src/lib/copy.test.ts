@@ -61,3 +61,14 @@ describe('複製頁面：數值積木', () => {
     expect(plan.blocks[0].props).toEqual({ mode: 'single' });
   });
 });
+
+describe('複製頁面：量表', () => {
+  it('換廠區改綁同名 InSQL tag；新廠區沒有的清空並列出', () => {
+    const base = builtinLayoutPage('cleanroom-hvac')!;
+    const g = (tag: string) => ({ id: tag, type: 'gauge', title: tag, size: 'M' as const, x: 0, y: 0, props: { style: 'arc', tag: { site: 'f18p2', tag } } });
+    const plan = planCopy({ ...base, blocks: [g('MAU-03.TMP'), g('CR3F-BAYH.PC')] }, { from: 'f18p2', to: 'f18p7' });
+    expect(plan.blocks[0].props).toEqual({ style: 'arc', tag: { site: 'f18p7', tag: 'MAU-03.TMP' } });
+    expect(plan.blocks[1].props).toEqual({ style: 'arc' });
+    expect(plan.missing).toEqual(['CR3F-BAYH.PC']);
+  });
+});

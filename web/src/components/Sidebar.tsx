@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useResolvePage } from '../state/derived';
 import { useFavorites } from '../state/FavoritesContext';
 import { useUi } from '../state/UiContext';
-import { ChevronDown, ChevronRight, ChevronUp, DotsIcon, GripIcon, LogoMark, MenuIcon, PlusIcon, SearchIcon } from './Icons';
+import { ChevronDown, ChevronRight, ChevronUp, CloseIcon, DotsIcon, GripIcon, LogoMark, MenuIcon, PlusIcon, SearchIcon } from './Icons';
 
 type Drag = { kind: 'page'; slug: string } | { kind: 'group'; id: string };
 type Drop =
@@ -23,7 +23,7 @@ const isTopHalf = (e: DragEvent<HTMLElement>) => {
 };
 
 export function Sidebar() {
-  const { sidebarCollapsed, toggleSidebar, openNewPage, openImport } = useUi();
+  const { sidebarCollapsed, toggleSidebar, openNewPage, openImport, showToast } = useUi();
   const fav = useFavorites();
   const { groups } = fav;
   const resolve = useResolvePage();
@@ -248,6 +248,7 @@ export function Sidebar() {
                             <span className="row-actions row-actions--item">
                               <button className="icon-btn icon-btn--xs" onClick={(e) => { e.preventDefault(); fav.nudgePage(slug, -1); }} aria-label={`上移「${page.title}」`} title="上移"><ChevronUp size={14} /></button>
                               <button className="icon-btn icon-btn--xs" onClick={(e) => { e.preventDefault(); fav.nudgePage(slug, 1); }} aria-label={`下移「${page.title}」`} title="下移"><ChevronDown size={14} /></button>
+                              <button className="icon-btn icon-btn--xs" onClick={(e) => { e.preventDefault(); fav.removeSlug(slug); showToast(`已從我的最愛移除「${page.title}」`); }} aria-label={`從我的最愛移除「${page.title}」`} title="從我的最愛移除"><CloseIcon size={14} /></button>
                             </span>
                           </Link>
                         </li>

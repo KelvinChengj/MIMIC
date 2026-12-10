@@ -60,6 +60,16 @@ export interface BlockDefinition<P = unknown> {
   EditorProvider?: ComponentType<{ children: ReactNode }>;
   /** 名稱欄位對這種積木沒意義時設為 true（例如文字積木本身就是內容） */
   titleless?: boolean;
+  /**
+   * 背景積木（例如區域框）：畫在其他積木下面；編輯時只有標籤與邊框可以點選、拖曳，
+   * 框內空白處仍可框選或點選框裡的積木。
+   */
+  backdrop?: boolean;
+  /**
+   * 可以拖曳右下角改變寬高的積木（例如區域框）：寬高存在 props.w／props.h，
+   * 這裡給最小與最大值。
+   */
+  reshape?: { min: Footprint; max: Footprint };
   /** true：畫布上高度固定等於 footprint.h（燈號磚塊）；否則高度跟著內容 */
   fixedHeight?: boolean;
   /** 在畫布上佔用的大小，由尺寸與內容決定（用來避開重疊、決定畫布範圍） */

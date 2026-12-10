@@ -16,13 +16,21 @@ const env = (): BlockEnv => {
 };
 
 describe('積木庫 registry', () => {
-  it('內建四種積木都已註冊', () => {
-    expect(listBlockDefs().map((d) => d.type).slice(0, 4)).toEqual(['lamp', 'duty', 'value', 'text']);
+  it('內建八種積木都已註冊', () => {
+    expect(listBlockDefs().map((d) => d.type).slice(0, 8)).toEqual(['lamp', 'duty', 'stats', 'value', 'gauge', 'text', 'frame', 'link']);
   });
-  it('積木庫依頁面層級：值班情境只有燈號、指揮官只有值班情境燈號，數值與文字兩層都有', () => {
+  it('積木庫依頁面層級：燈號只在值班情境、值班情境燈號只在指揮官，其他兩層都有', () => {
     const lib = (layer?: 'duty' | 'command') => blockLibrary(layer).filter((g) => g.category !== '測試').map((g) => [g.category, g.items.map((d) => d.type)]);
-    expect(lib('duty')).toEqual([['燈號', ['lamp']], ['數值', ['value']], ['版面', ['text']]]);
-    expect(lib('command')).toEqual([['燈號', ['duty']], ['數值', ['value']], ['版面', ['text']]]);
+    expect(lib('duty')).toEqual([['燈號', ['lamp', 'stats']], ['數值', ['value', 'gauge']], ['版面', ['text', 'frame', 'link']]]);
+    expect(lib('command')).toEqual([['燈號', ['duty', 'stats']], ['數值', ['value', 'gauge']], ['版面', ['text', 'frame', 'link']]]);
+  });
+  it('區域框：背景積木、大小由寬高決定，可拖曳改大小', () => {
+    const f = createBlock('frame', []);
+    const def = getBlockDef('frame')!;
+    expect(def.backdrop).toBe(true);
+    expect(def.reshape?.min).toEqual({ w: 80, h: 60 });
+    expect(footprintOf({ ...f, props: { ...(f.props as object), w: 500, h: 260 } })).toEqual({ w: 500, h: 260 });
+    expect(footprintOf({ ...f, size: 'L' })).toEqual(footprintOf({ ...f, size: 'S' }));
   });
   it('重複註冊同一種類會丟錯', () => {
     expect(() => registerBlock(getBlockDef('lamp') as BlockDefinition<unknown>)).toThrow();
@@ -88,6 +96,7 @@ describe('積木庫 registry', () => {
     expect(getBlockDef('lamp')!.status!({ ...lamp, props: { source: { site: 'f18p1', system: 'upw' } } }, e)).toBe('green');
     const duty = { ...createBlock('duty', []), props: { page: 'upw' } };
     expect(getBlockDef('duty')!.status!(duty, e)).toBe('red');
-    expect(getBlockDef('text')!.status).toBeUndefined();
+    // 只顯示或排版的積木不影響頁面燈號（燈號統計也不算，避免重複計算）
+    for (const t of ['text', 'value', 'gauge', 'stats', 'frame', 'link']) expect(getBlockDef(t)!.status).toBeUndefined();
   });
 });

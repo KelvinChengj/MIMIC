@@ -757,3 +757,128 @@ a.lampdot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; 
 .valsrc__flag--oos { background: var(--red-bg); color: var(--red); }
 .valsrc__flag--ooc { background: var(--yellow-bg); color: var(--yellow-text); }
 .valsrc__note { margin: 0; font-size: 12px; color: var(--muted); }
+
+/* ── 編輯器共用 ─────────────────────────────── */
+.be__pair--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 720px) { .be__pair--4 { grid-template-columns: 1fr 1fr; } }
+.be__warn { margin: 6px 0 0; font-size: 12.5px; color: var(--red); }
+
+/* ── 量表積木 ─────────────────────────────── */
+.gauge { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; padding: 6px 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
+.gauge--S { padding: 5px 10px; border-radius: 8px; gap: 3px; }
+.gauge__cap { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gauge--L .gauge__cap { font-size: 15px; }
+.gauge__svg { display: block; width: 100%; flex: 1 1 auto; min-height: 0; }
+.gauge__track { fill: none; stroke: var(--gray-bg); stroke-width: 9; }
+.gauge__zone { fill: none; stroke-width: 9; }
+.gauge__zone--green { stroke: #cfe3cf; background: #cfe3cf; }
+.gauge__zone--yellow { stroke: #f0d98c; background: #f0d98c; }
+.gauge__zone--red { stroke: #e8b0a9; background: #e8b0a9; }
+.gauge__mark { stroke-width: 1.4; }
+.gauge__mark--ooc { stroke: var(--yellow); background: var(--yellow); }
+.gauge__mark--oos { stroke: var(--red); background: var(--red); }
+.gauge__needle { stroke: var(--text); stroke-width: 2.4; stroke-linecap: round; }
+.gauge__hub { fill: var(--text); }
+.gauge__read { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+.gauge--bar .gauge__read { justify-content: flex-start; }
+.gauge__end { font-size: 11px; color: var(--muted); font-family: var(--mono); flex: none; }
+.gauge__num { font-family: var(--mono); font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; min-width: 0; }
+.gauge--arc .gauge__num { text-align: center; flex: 1; }
+.gauge__unit { font-size: max(10px, 0.5em); font-weight: 600; color: var(--muted); font-family: var(--font); }
+.gauge__msg { font-family: var(--font); font-size: 12px; font-weight: 500; color: var(--muted); }
+.gauge--red .gauge__num { color: var(--red); }
+.gauge--yellow .gauge__num { color: var(--yellow-text); }
+.gauge--gray .gauge__num { color: var(--gray); }
+.gauge--red { border-color: var(--red-line); }
+.gauge--yellow { border-color: var(--yellow-line); }
+.gauge__bar { position: relative; display: block; height: 14px; margin: 2px 0; }
+.gauge--S .gauge__bar { height: 10px; }
+.gauge--L .gauge__bar { height: 20px; }
+.gauge__track-bar { position: absolute; left: 0; right: 0; top: 3px; bottom: 3px; border-radius: 99px; background: var(--gray-bg); overflow: hidden; }
+.gauge__seg { position: absolute; top: 0; bottom: 0; }
+.gauge__tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+.gauge__pin { position: absolute; top: -1px; bottom: -1px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 1.5px #fff; }
+.gauge__ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.gauge-limits { margin: 0; font-size: 12.5px; color: #4b5560; }
+
+/* ── 燈號統計積木 ─────────────────────────────── */
+.stats { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 6px 12px; background: var(--surface); border: 1px solid var(--line-strong); border-left-width: 4px; border-radius: 10px; overflow: hidden; }
+.stats--S { padding: 4px 10px; border-radius: 8px; }
+.stats--red { border-left-color: var(--red); }
+.stats--yellow { border-left-color: var(--yellow); }
+.stats--green { border-left-color: var(--green); }
+.stats--gray, .stats--none { border-left-color: var(--gray); }
+.stats__cap { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.stats--L .stats__cap { font-size: 15px; }
+.stats__name { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--text); font-weight: 600; }
+.stats__scope { flex: none; font-size: 12px; }
+.stats__row { display: flex; justify-content: space-between; gap: 6px; }
+.stats__n { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.stats__n b { font-size: 15px; font-weight: 700; }
+.stats--M .stats__n b { font-size: 24px; }
+.stats--L .stats__row { justify-content: space-around; }
+.stats--L .stats__n { flex-direction: column; gap: 2px; }
+.stats--L .stats__n b { font-size: 34px; line-height: 1.05; }
+.stats--L .stats__n small { font-family: var(--font); font-size: 12px; color: var(--muted); }
+.stats__dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.stats--M .stats__dot { width: 12px; height: 12px; }
+.stats--L .stats__n .stats__dot { display: none; }
+.stats__n--red .stats__dot, .statlist__item--red .stats__dot { background: var(--red); }
+.stats__n--yellow .stats__dot, .statlist__item--yellow .stats__dot { background: var(--yellow); }
+.stats__n--green .stats__dot { background: var(--green); }
+.stats__n--gray .stats__dot, .statlist__item--gray .stats__dot { background: var(--gray); }
+.stats__n--red b { color: var(--red); }
+.stats__n--yellow b { color: var(--yellow-text); }
+.stats__n--green b { color: var(--green); }
+.stats__n--gray b { color: #6b7280; }
+.stats__n.is-zero b { color: #b8bcc2; }
+.stats__n.is-zero .stats__dot { opacity: 0.35; }
+.statlist { display: grid; gap: 8px; }
+.statlist h3 { font-size: 14px; font-weight: 600; margin: 0; }
+.statlist h3 small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.statlist ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 340px; overflow: auto; }
+.statlist__item { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; }
+.statlist__item:hover { border-color: #8aa4c0; background: #f4f7fb; }
+.statlist__item span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statlist__item em { font-style: normal; font-size: 12px; font-weight: 600; }
+.statlist__item--red em { color: var(--red); }
+.statlist__item--yellow em { color: var(--yellow-text); }
+.statlist__item--gray em { color: #6b7280; }
+
+/* ── 區域框積木（畫在其他積木下面） ─────────────────────────────── */
+.cb--back { pointer-events: none; }
+.cb--back .cb__tools, .cb--back .cb__grip { pointer-events: auto; }
+.cb--edit.cb--back .frameblk__label, .cb--edit.cb--back .frameblk__edge { pointer-events: auto; cursor: grab; }
+.cb--back:hover .cb__body > * { box-shadow: none; }
+/* 背景積木平常在最下層；選取時提高一層，工具列才不會被下一個區域框蓋住（框本身不接收點擊，不會擋到框裡的積木） */
+.cb--edit.cb--back, .cb--edit.cb--back:hover { z-index: 0; }
+.cb--back.is-selected { z-index: 3; }
+.frameblk { --tone: #8a96a3; --tone-bg: rgba(138, 150, 163, 0.07); position: relative; width: 100%; height: 100%; border: 2px dashed var(--tone); border-radius: 12px; }
+.frameblk--solid { border-style: solid; border-width: 1.5px; background: var(--tone-bg); }
+.frameblk--blue { --tone: #5b7da3; --tone-bg: rgba(91, 125, 163, 0.08); }
+.frameblk--green { --tone: #5f8f5e; --tone-bg: rgba(95, 143, 94, 0.08); }
+.frameblk--amber { --tone: #c08a1e; --tone-bg: rgba(217, 162, 31, 0.09); }
+.frameblk--red { --tone: #b3342a; --tone-bg: rgba(179, 52, 42, 0.06); }
+.frameblk__label { position: absolute; left: 10px; top: 0; transform: translateY(-55%); max-width: calc(100% - 20px); padding: 1px 10px; border-radius: 999px; background: var(--tone); color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+.frameblk__edge { position: absolute; }
+.frameblk__edge--t, .frameblk__edge--b { left: -6px; right: -6px; height: 12px; }
+.frameblk__edge--l, .frameblk__edge--r { top: -6px; bottom: -6px; width: 12px; }
+.frameblk__edge--t { top: -7px; }
+.frameblk__edge--b { bottom: -7px; }
+.frameblk__edge--l { left: -7px; }
+.frameblk__edge--r { right: -7px; }
+.cb__grip { position: absolute; right: -7px; bottom: -7px; z-index: 6; width: 14px; height: 14px; border-radius: 3px; background: var(--surface); border: 2px solid var(--focus); cursor: nwse-resize; }
+.cb__dim { position: absolute; right: 0; bottom: -26px; z-index: 6; padding: 1px 8px; border-radius: 6px; background: var(--primary); color: #fff; font: 600 11px var(--mono); pointer-events: none; }
+.frame-tones { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.frame-tone { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); font-size: 13px; }
+.frame-tone i { width: 14px; height: 14px; border-radius: 4px; background: var(--tone); }
+.frame-tone.is-on { border-color: var(--tone); box-shadow: inset 0 0 0 1px var(--tone); font-weight: 600; }
+
+/* ── 連結按鈕積木 ─────────────────────────────── */
+.linkblk { width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; border-radius: 999px; background: var(--primary); color: #fff; font-weight: 600; font-size: 14px; border: 1px solid var(--primary); }
+.linkblk--S { font-size: 12.5px; padding: 0 12px; }
+.linkblk--L { font-size: 17px; padding: 0 20px; }
+a.linkblk:hover { background: var(--primary-hover); }
+.linkblk__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.linkblk__arrow { flex: none; font-size: 1.15em; }
+.linkblk.is-broken { background: var(--gray-bg); color: var(--muted); border: 1px dashed var(--gray-line); font-weight: 500; cursor: default; }

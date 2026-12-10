@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
-const flows = ['regress-flow', 'multi-flow', 'value-flow'];
+const flows = ['regress-flow', 'multi-flow', 'value-flow', 'blocks-flow'];
 let failed = 0;
 for (const f of flows) {
   const r = spawnSync(process.execPath, [path.join(dir, `${f}.mjs`)], { encoding: 'utf8', env: process.env });

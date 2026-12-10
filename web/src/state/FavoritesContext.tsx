@@ -17,16 +17,20 @@ const EXPLORE_GROUP = 'explore';
  * 每個 seed 只套用一次；分類還在就加到分類尾端，不在就在最上方建立。
  */
 const EXEC_GROUP = { id: 'exec', name: '★ 主管簡報' };
-const SEEDS = [
+/** 元件展示頁：新功能的範例，放在自己的分類 */
+const GALLERY_GROUP = { id: 'gallery', name: '◎ 元件展示' };
+const SEEDS: { id: string; slug: string; group?: { id: string; name: string } }[] = [
   { id: 'exec', slug: 'stsp' },
   { id: 'exec-cleanroom', slug: 'cleanroom-hvac' },
   { id: 'exec-water', slug: 'water-balance' },
   { id: 'exec-power', slug: 'hv-supply' },
+  { id: 'gallery', slug: 'blocks-gallery', group: GALLERY_GROUP },
 ];
 const SEED_KEY = 'mimic.favorites.seeded';
 
 const DEFAULT_GROUPS: FavGroup[] = [
-  { ...EXEC_GROUP, slugs: SEEDS.map((x) => x.slug) },
+  { ...EXEC_GROUP, slugs: SEEDS.filter((x) => !x.group).map((x) => x.slug) },
+  { ...GALLERY_GROUP, slugs: ['blocks-gallery'] },
   { id: 'proj-upw', name: '① UPW 擴充專案', slugs: ['upw', 'f18p2-upw-duty', 'upw-toc-daily'] },
   { id: 'proj-mau', name: '② MAU 節能專案', slugs: ['hvac', 'mau-humidity'] },
   { id: 'duty', name: '③ 日常值班', slugs: ['overview', 'power', 'exhaust', 'gas', 'chemical'] },
@@ -75,9 +79,11 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     setGroups((prev) =>
       todo.reduce((g, seed) => {
         if (g.some((x) => x.slugs.includes(seed.slug))) return g;
-        return g.some((x) => x.id === EXEC_GROUP.id)
-          ? g.map((x) => (x.id === EXEC_GROUP.id ? { ...x, slugs: [...x.slugs, seed.slug] } : x))
-          : [{ ...EXEC_GROUP, slugs: [seed.slug] }, ...g];
+        const group = seed.group ?? EXEC_GROUP;
+        if (g.some((x) => x.id === group.id)) return g.map((x) => (x.id === group.id ? { ...x, slugs: [...x.slugs, seed.slug] } : x));
+        // 新分類放在「主管簡報」後面（沒有就放最上方）
+        const at = group.id === EXEC_GROUP.id ? 0 : g.findIndex((x) => x.id === EXEC_GROUP.id) + 1;
+        return [...g.slice(0, at), { ...group, slugs: [seed.slug] }, ...g.slice(at)];
       }, cleanup(prev)),
     );
   }, [setGroups]);
