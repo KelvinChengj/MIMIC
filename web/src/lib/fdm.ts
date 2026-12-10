@@ -1,5 +1,5 @@
 import { SITES, SYSTEMS } from '../catalog/catalog';
-import type { MetricRule, Snapshot, TagReading, VTagDetail } from '../types';
+import type { MetricRule, Snapshot, TagReading, TagValue, VTagDetail } from '../types';
 
 /**
  * 模擬 FDM / InSQL。真實環境中 virtual tag 的燈號代碼與 InSQL tag 的 isOOS / isOOC 都由上游判定後回傳，
@@ -27,7 +27,7 @@ const SCENARIOS: Record<string, Record<string, Record<string, Pin>>> = {
     },
     power: { 'PWR-TR1.LOAD': 84, 'PWR-UPS-A.LOAD': 82 },
     // 高壓單線圖範例：台電二回線電壓偏低（黃），聯絡斷路器閉合改由 MTR-1 供兩段匯流排（黃）；SS-3 變壓器過溫（紅）
-    hv: { 'HV-TPCB.V161': 151.5, 'HV-TIE.TIE': 1, 'HV-MTR1.LOAD': 78, 'HV-SS3.TMP': 97 },
+    hv: { 'HV-TPCB.V161': 151.5, 'HV-TIE.TIE': 1, 'HV-MTR1.LOAD': 78, 'HV-SS3.TMP': 97, 'HV-MTR1.KW': 46800 },
     // 無塵室地圖範例：MAU 03 送風溫度偏高 → 它供氣的 Bay C 溫濕度超規、Bay G 偏高；Bay H 感測器離線
     mau: { 'MAU-03.TMP': 23.9 },
     cr: {
@@ -38,6 +38,7 @@ const SCENARIOS: Record<string, Record<string, Record<string, Pin>>> = {
       'CR3F-BAYH.RH': null,
       'CR3F-BAYH.DP': null,
       'CR3F-BAYH.PC': null,
+      'CR3F-FFU.RUN': 209, // 3 台 FFU 停機：數值積木顯示 209 / 212
     },
   },
   f18p3: {
@@ -96,6 +97,7 @@ interface MockTag {
   info: TagInfo;
   nominal: number;
   limits: MetricRule;
+  steady: boolean;
 }
 
 /** 模擬 InSQL 的 Tag 主檔 */
@@ -119,6 +121,7 @@ const MOCK: MockTag[] = SITES.flatMap((site) =>
         },
         nominal: t.nominal,
         limits: m?.defaults ?? {},
+        steady: !!m?.steady,
       };
     }),
   ),
@@ -141,7 +144,7 @@ export function fetchLatest(keys: Iterable<string>, seq: number): Record<string,
     const { siteId, systemId, name, desc, metric } = t.info;
     const pins = SCENARIOS[siteId]?.[systemId] ?? {};
     const pin: Pin | undefined = name in pins ? pins[name] : '*' in pins ? pins['*'] : undefined;
-    const value = pin === undefined ? jitter(t.nominal, `${siteId}|${name}|${seq}`) : pin;
+    const value = pin !== undefined ? pin : t.steady ? t.nominal : jitter(t.nominal, `${siteId}|${name}|${seq}`);
     readings[key] = { name, desc, metric, value, ...judge(t.limits, value) };
   }
   return readings;
@@ -210,6 +213,20 @@ export function fetchLamps(keys: Iterable<string>, seq: number, now = Date.now()
     if (vt) readings[key] = { value: lampCode(vt.sources, fetchLatest(vt.sources, seq)) };
   }
   return { updatedAt: now, readings };
+}
+
+/**
+ * 數值積木：批次取回指定 InSQL tag 的最新值（keys 為「廠區|Tag」；沒有的 Tag 不回傳）。
+ * 和燈號一樣只在開頁與按重新整理時取；接真實 API 時換掉這個函式即可。
+ */
+export function fetchTagValues(keys: Iterable<string>, seq: number): Record<string, TagValue> {
+  const readings = fetchLatest(keys, seq);
+  return Object.fromEntries(
+    Object.entries(readings).map(([k, r]) => {
+      const info = MOCK_BY_KEY.get(k)!.info;
+      return [k, { ...r, unit: info.unit, decimals: info.decimals }];
+    }),
+  );
 }
 
 /** 下鑽：由 virtual tag 讀回 InSQL tag 清單與最新值（一次請求）；沒有這個 virtual tag 時為 null */

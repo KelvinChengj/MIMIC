@@ -1,6 +1,6 @@
 import { SITES, STSP, SYSTEMS, PAGES, stspSlug } from '../catalog/catalog';
 import { tagKey, VTAG_BY_KEY, vtagName } from '../lib/fdm';
-import type { BlockSize, DutyProps, Layer, LampProps, PageBackground, PageBlock, PageDef, UserPage } from '../types';
+import type { BlockSize, DutyProps, Layer, LampProps, PageBackground, PageBlock, PageDef, UserPage, ValueProps } from '../types';
 import { bayRect, BUILTIN_BACKGROUNDS, builtinBackgroundId, CLEANROOM, MAP_TITLES, mauRect, POWER, powerLampAt, WATER, waterLampAt, type PowerNodeId, type WaterNodeId } from './backgrounds';
 import { textFootprint } from './text';
 
@@ -176,7 +176,11 @@ export function cleanroomLayout(page: PageDef): PageBlock[] {
       size: 'S', title: `MAU 0${i + 1}`, x: Math.round(m.x + m.w - DOT.w - 6), y: Math.round(m.y + (m.h - DOT.h) / 2),
     });
   });
-  return [mapTitle(CLEANROOM.id), ...maus, ...bays];
+  // 數值積木範例：FFU 運轉台數（比值）
+  const ffu = mk('ffu', 'value', { mode: 'ratio', a: { site, tag: 'CR3F-FFU.RUN' }, b: { site, tag: 'CR3F-FFU.TOTAL' } } satisfies ValueProps, {
+    size: 'M', title: 'FFU 運轉台數', x: 976, y: 14,
+  });
+  return [mapTitle(CLEANROOM.id), ffu, ...maus, ...bays];
 }
 
 /** 水平衡拓樸圖：每個處理單元一顆燈號，純水單元綁超純水子系統、廢水單元綁廢水回收子系統的 virtual tag */
@@ -203,7 +207,10 @@ const POWER_LAMPS: [PowerNodeId, string][] = [
 
 export function powerLayout(page: PageDef): PageBlock[] {
   const site = page.scope!.sites[0];
-  return [mapTitle(POWER.id), ...POWER_LAMPS.map(([id, group]) => {
+  // 數值積木範例：兩台主變壓器的即時負載，放在各自方框左側
+  const kw = (n: 1 | 2, x: number) =>
+    mk(`kw-mtr${n}`, 'value', { mode: 'single', a: { site, tag: `HV-MTR${n}.KW` } } satisfies ValueProps, { size: 'M', title: `MTR-${n} 即時負載`, x, y: 294 });
+  return [mapTitle(POWER.id), kw(1, 56), kw(2, 556), ...POWER_LAMPS.map(([id, group]) => {
     const { x, y, title } = powerLampAt(id);
     return mk(`node-${id}`, 'lamp', { vtag: { site, name: vtagName(site, 'hv', group) } } satisfies LampProps, { size: 'S', title, x, y });
   })];

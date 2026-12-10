@@ -20,6 +20,8 @@ export interface MetricDef {
   unit: string;
   decimals: number;
   defaults: MetricRule;
+  /** 計數類（例如運轉台數）：模擬資料不加亂數，避免出現小數 */
+  steady?: boolean;
 }
 
 export interface TagTemplate {
@@ -72,12 +74,17 @@ export type Snapshot = {
   updatedAt: number;
   /** 依「廠區|virtual tag」存放；FDM 沒有的 virtual tag 不會出現 */
   readings: Record<string, VTagReading>;
+  /** 數值積木用的 InSQL tag 最新值，依「廠區|tag」存放（和燈號同一時間取回） */
+  tags?: Record<string, TagValue>;
 };
+
+/** InSQL tag 的最新值與顯示格式 */
+export type TagValue = TagReading & { unit: string; decimals: number };
 
 /** 下鑽時由 virtual tag 讀回的 InSQL tag 清單與數值 */
 export interface VTagDetail {
   at: number;
-  tags: (TagReading & { key: string; unit: string; decimals: number })[];
+  tags: (TagValue & { key: string })[];
 }
 
 /** 頁面層級：值班情境（燈號 = virtual tag，點了下鑽）／戰情指揮官（燈號 = 值班情境頁，點了進入該頁） */
@@ -135,6 +142,22 @@ export interface LampProps {
   /** 舊版：選取的 Tag／自訂算式的資料點；已不再使用 */
   tags?: TagRef[];
   vars?: { name: string; site?: string; tag?: string }[];
+}
+
+/**
+ * 「數值」積木 (type: 'value')：顯示 InSQL tag 的數值＋文字，例如「24,600 kW」；
+ * 比值模式顯示兩個 tag「A / B」，例如「209 / 212 台」。只顯示，不影響燈號。
+ */
+export interface ValueProps {
+  mode: 'single' | 'ratio';
+  /** 數值（比值模式為分子） */
+  a?: TagRef;
+  /** 比值模式的分母 */
+  b?: TagRef;
+  /** 數字後面的文字（單位）；沒填用 tag 的單位，填空字串則不顯示 */
+  unit?: string;
+  /** 小數位；沒填用 tag 的設定 */
+  decimals?: number;
 }
 
 /** 戰情指揮官層的「值班情境燈號」(type: 'duty')：指向一個值班情境頁 */

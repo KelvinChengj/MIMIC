@@ -1,9 +1,9 @@
 import { BUILTIN_BACKGROUNDS } from '../blocks/backgrounds';
 import { getBlockDef } from '../blocks/registry';
 import { PHASE_OPTIONS, SYSTEM_OPTIONS } from '../catalog/catalog';
-import type { BlockSize, DutyProps, LampProps, Layer, PageBackground, PageBlock, UserPage } from '../types';
+import type { BlockSize, DutyProps, LampProps, Layer, PageBackground, PageBlock, TagRef, UserPage, ValueProps } from '../types';
 import { lampVTag, newId, tagKey } from './blocks';
-import { VTAG_BY_KEY } from './fdm';
+import { FDM_TAG_BY_KEY, VTAG_BY_KEY } from './fdm';
 
 /**
  * 頁面 JSON：匯出一個頁面的全部內容，匯入時建立成新頁面。
@@ -178,7 +178,7 @@ export function parsePageJson(text: string, ctx: ImportContext): ImportResult {
       const type = str(raw.type) ?? '';
       const def = getBlockDef(type);
       const label = `${at}（${str(raw.title) || type || '未命名'}）`;
-      if (!def) return void errors.push(`${at}.type：不認得的積木種類「${String(raw.type)}」（可用：lamp、duty、text）`);
+      if (!def) return void errors.push(`${at}.type：不認得的積木種類「${String(raw.type)}」（可用：lamp、duty、value、text）`);
       if (layer && def.layers && !def.layers.includes(layer))
         return void errors.push(`${label}：「${def.label}」積木不能放在${layer === 'duty' ? '值班情境' : '戰情指揮官'}頁`);
 
@@ -225,6 +225,41 @@ export function parsePageJson(text: string, ctx: ImportContext): ImportResult {
         else {
           if ([...rp.text].length > LIMITS.text) warnings.push(`${label}：文字超過 ${LIMITS.text} 字，已截短`);
           props = { text: [...rp.text].slice(0, LIMITS.text).join('') };
+        }
+      } else if (type === 'value') {
+        const mode = rp.mode ?? 'single';
+        if (mode !== 'single' && mode !== 'ratio') errors.push(`${label}.props.mode：必須是 "single"（單一數值）或 "ratio"（比值）`);
+        else {
+          /** 讀 a／b：沒填回 undefined，格式錯回 null（已記錯誤） */
+          const ref = (k: 'a' | 'b'): TagRef | null | undefined => {
+            const v = rp[k];
+            if (v === undefined || v === null) return undefined;
+            if (!isObj(v) || !str(v.site) || !str(v.tag)) {
+              errors.push(`${label}.props.${k}：必須是 { "site": "f18p2", "tag": "HV-MTR1.KW" }`);
+              return null;
+            }
+            const r = { site: str(v.site)!.trim().toLowerCase(), tag: str(v.tag)!.trim() };
+            if (!FDM_TAG_BY_KEY.has(tagKey(r.site, r.tag))) warnings.push(`${label}：找不到 InSQL tag「${r.tag}」（${r.site}），數值會顯示「InSQL tag 無效」`);
+            return r;
+          };
+          const a = ref('a');
+          const b = mode === 'ratio' ? ref('b') : undefined;
+          const out: ValueProps = { mode, ...(a && { a }), ...(b && { b }) };
+          if (rp.unit !== undefined) {
+            if (typeof rp.unit !== 'string') errors.push(`${label}.props.unit：必須是文字（單位，例如 "kW"）`);
+            else {
+              if ([...rp.unit].length > 20) warnings.push(`${label}：單位超過 20 字，已截短`);
+              out.unit = [...rp.unit].slice(0, 20).join('');
+            }
+          }
+          if (rp.decimals !== undefined) {
+            if (!Number.isInteger(rp.decimals) || (rp.decimals as number) < 0 || (rp.decimals as number) > 6) errors.push(`${label}.props.decimals：必須是 0～6 的整數`);
+            else out.decimals = rp.decimals as number;
+          }
+          if (a !== null && b !== null) {
+            if (!a || (mode === 'ratio' && !b)) warnings.push(`${label}：還沒選 InSQL tag，匯入後需要自己選`);
+            props = out;
+          }
         }
       } else {
         return void errors.push(`${label}：「${def.label}」積木還不支援匯入`);

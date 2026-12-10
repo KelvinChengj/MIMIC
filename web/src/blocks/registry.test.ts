@@ -16,13 +16,13 @@ const env = (): BlockEnv => {
 };
 
 describe('積木庫 registry', () => {
-  it('內建三種積木都已註冊', () => {
-    expect(listBlockDefs().map((d) => d.type).slice(0, 3)).toEqual(['lamp', 'duty', 'text']);
+  it('內建四種積木都已註冊', () => {
+    expect(listBlockDefs().map((d) => d.type).slice(0, 4)).toEqual(['lamp', 'duty', 'value', 'text']);
   });
-  it('積木庫依頁面層級：值班情境只有燈號、指揮官只有值班情境燈號，文字兩層都有', () => {
+  it('積木庫依頁面層級：值班情境只有燈號、指揮官只有值班情境燈號，數值與文字兩層都有', () => {
     const lib = (layer?: 'duty' | 'command') => blockLibrary(layer).filter((g) => g.category !== '測試').map((g) => [g.category, g.items.map((d) => d.type)]);
-    expect(lib('duty')).toEqual([['燈號', ['lamp']], ['版面', ['text']]]);
-    expect(lib('command')).toEqual([['燈號', ['duty']], ['版面', ['text']]]);
+    expect(lib('duty')).toEqual([['燈號', ['lamp']], ['數值', ['value']], ['版面', ['text']]]);
+    expect(lib('command')).toEqual([['燈號', ['duty']], ['數值', ['value']], ['版面', ['text']]]);
   });
   it('重複註冊同一種類會丟錯', () => {
     expect(() => registerBlock(getBlockDef('lamp') as BlockDefinition<unknown>)).toThrow();

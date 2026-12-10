@@ -1,6 +1,7 @@
-import type { PageBlock, Status, UserPage } from '../types';
-import { evaluateLamp, lampVTag, vtagKey, type TagIndex } from './blocks';
+import type { PageBlock, Status, UserPage, ValueProps } from '../types';
+import { evaluateLamp, lampVTag, tagKey, vtagKey, type TagIndex } from './blocks';
 import { summarize, worstOf, type Summary } from './status';
+import { valueRefs } from './value';
 
 export const layerOf = (page: Pick<UserPage, 'layer'>) => page.layer ?? 'duty';
 
@@ -36,6 +37,15 @@ export function collectVTagKeys(pages: UserPage[]): string[] {
       const ref = lampVTag(b.props as object);
       if (ref) keys.add(vtagKey(ref));
     }
+  return [...keys];
+}
+
+/** 數值積木要的 InSQL tag：所有頁面去除重複（和燈號同一時間批次取回） */
+export function collectTagKeys(pages: UserPage[]): string[] {
+  const keys = new Set<string>();
+  for (const page of pages)
+    for (const b of page.blocks)
+      if (b.type === 'value') valueRefs(b.props as ValueProps).forEach((r) => keys.add(tagKey(r.site, r.tag)));
   return [...keys];
 }
 

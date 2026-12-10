@@ -66,9 +66,21 @@ npm run build      # tsc 型別檢查 + 正式建置到 dist/
 |---|---|---|
 | 燈號 | 值班情境 | 綁一個 virtual tag，值就是燈號；點了下鑽 InSQL tag 清單 |
 | 值班情境燈號 | 戰情指揮官 | 代表一個值班情境頁，取該頁最差燈號；點了進入該頁。用關鍵字 + System + Phase 搜尋要引用的值班情境頁 |
+| 數值 | 兩層都可用 | 顯示 InSQL tag 的數字＋文字，例如「46,800 kW」；或兩個 tag 的比值，例如「209 / 212 台」。只顯示，不影響燈號 |
 | 文字 | 兩層都可用 | 標題與備註 |
 
 每個積木都有**小 / 中 / 大**三種尺寸，長寬比例 **1 : 2 : 4**。燈號類積木：**小**只有一顆燈（沒有外框與文字，名稱與狀態在滑鼠提示）、**中** 96 × 88（燈號 + 一行字）、**大** 192 × 176（名稱 + 燈號 + 一行字）。尺寸改定義前存的頁面讀取時自動換算（原本的小 → 中、中 → 大、原本 384 × 352 的大已移除 → 大），畫面維持原樣。編輯模式下：**點一下積木選取**，工具列固定顯示在積木下方（尺寸切換、編輯、複製、刪除）；雙擊或按「編輯」開啟編輯器，右側以實際大小即時預覽。點空白處或按 Esc 取消選取。
+
+### 數值積木：數字＋文字
+
+- **單一數值**：選一個 InSQL tag，顯示最新值（千分位）與單位，例如 `46,800 kW`。
+- **比值**：選分子、分母兩個 tag，顯示 `A / B`，例如 FFU 運轉台數 `209 / 212 台`。
+- **文字**：單位／後綴沒填就用 tag 的單位，可改成任何文字（例如 `MW`、`台`），清空則只顯示數字；小數位可固定 0～3 位或依 tag 設定。
+- **顏色**：tag 超出規格（OOS）紅、超出管制（OOC）黃、沒有資料灰（顯示「—」）。只是提示，不影響頁面燈號與指揮官取最差。
+- **尺寸**：小只有一行數字；中、大在上方加積木名稱。數字太長時自動縮小字級，不會被截掉。
+- **取值時機**：和燈號一樣只在開頁與按重新整理時，用到的 InSQL tag 去重後一次批次取回（`fetchTagValues`）；編輯時剛選的 tag 只補查那一個。
+- 檢視頁點數值積木會列出來源 tag 的數值與 OOC／OOS。複製並換廠區、JSON 匯出匯入都支援（JSON：`{ "type": "value", "props": { "mode": "single" | "ratio", "a": { "site", "tag" }, "b": { … }, "unit": "kW", "decimals": 0 } }`）。
+- 範例：無塵室空調品質管理右上角的「FFU 運轉台數」、台電入口至高壓迴路供應圖裡兩台主變壓器的「即時負載」。
 
 ### 燈號積木：選一個 virtual tag
 
@@ -153,11 +165,11 @@ npm run build      # tsc 型別檢查 + 正式建置到 dist/
 | `page.layer` | 必填，`duty`（值班情境）或 `command`（戰情指揮官） |
 | `page.system`、`page.phase` | 選填；不在選項內會清掉，匯入時再選 |
 | `page.background` | 選填。`src` 只接受內建底圖 `builtin:<id>` 或內嵌圖檔 `data:image/png｜jpeg｜webp｜svg+xml`（1.5 MB 以內，需附 `width`、`height`）；**不接受外部網址** |
-| `blocks[].type` | `lamp`（只能在值班情境頁）、`duty`（只能在戰情指揮官頁）、`text` |
+| `blocks[].type` | `lamp`（只能在值班情境頁）、`duty`（只能在戰情指揮官頁）、`value`、`text` |
 | `blocks[].size` | `S`、`M`、`L`，不寫用預設 |
 | `blocks[].x`、`y` | 必填，0～10000 的數字（有底圖時是底圖像素座標） |
 | `blocks[].id` | 選填，英數字、`-`、`_`（會出現在下鑽網址）；沒寫、格式不對或重複時重新產生 |
-| `props` | `lamp`：`{ "vtag": { "site", "name" } }`（可不綁）；`duty`：`{ "page": "<值班情境頁的 slug>" }`；`text`：`{ "text": "…" }`（最多 400 字） |
+| `props` | `lamp`：`{ "vtag": { "site", "name" } }`（可不綁）；`duty`：`{ "page": "<值班情境頁的 slug>" }`；`value`：`{ "mode": "single" 或 "ratio", "a": { "site", "tag" }, "b": { … }, "unit", "decimals" }`；`text`：`{ "text": "…" }`（最多 400 字） |
 
 **檢查規則**（`src/lib/pageJson.ts` 的 `parsePageJson`）：
 
@@ -209,6 +221,7 @@ npm run build      # tsc 型別檢查 + 正式建置到 dist/
 
 ```
 src/catalog/catalog.ts  廠區、系統、模擬資料用的 InSQL tag、頁面目錄（含 Explore 資料與層級）
+src/lib/value.ts        數值積木：依 InSQL tag 算出顯示的數字、單位與顏色（evaluateValue）
 src/lib/arrange.ts      多選：整組移動（groupMoves）與框選（blocksInRect）
 src/lib/pageJson.ts     頁面 JSON 匯出（exportPage）與匯入檢查（parsePageJson）
 src/lib/fdm.ts          FDM / InSQL 資料來源（模擬）：virtual tag 主檔（廠區 × 系統整體燈號 + 子系統燈號）、fetchLamps、fetchVTagDetail。接真實 API 只需替換這兩個函式

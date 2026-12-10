@@ -3,6 +3,7 @@ import { lampBlock } from './lamp';
 import { registerBlock } from './registry';
 import type { BlockDefinition } from './types';
 import { textBlock } from './text';
+import { valueBlock } from './value';
 
 let done = false;
 
@@ -13,6 +14,6 @@ let done = false;
 export function registerBuiltinBlocks() {
   if (done) return;
   done = true;
-  const builtin: BlockDefinition<any>[] = [lampBlock, dutyBlock, textBlock];
+  const builtin: BlockDefinition<any>[] = [lampBlock, dutyBlock, valueBlock, textBlock];
   builtin.forEach((d) => registerBlock(d));
 }

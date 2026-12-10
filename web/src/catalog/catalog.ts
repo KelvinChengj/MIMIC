@@ -197,8 +197,13 @@ export const SYSTEMS: SystemDef[] = [
       { code: 'RH', label: '相對濕度', unit: '%', decimals: 0, defaults: { yellowHigh: 50, redHigh: 55, yellowLow: 40, redLow: 35 } },
       { code: 'DP', label: '室壓差', unit: 'Pa', decimals: 0, defaults: { yellowLow: 10, redLow: 5 } },
       { code: 'PC', label: '微粒數 ≥0.1µm', unit: 'pcs/ft³', decimals: 0, defaults: { yellowHigh: 10, redHigh: 35 } },
+      // 台數只做顯示，不判燈號
+      { code: 'RUN', label: '運轉台數', unit: '台', decimals: 0, defaults: {}, steady: true },
+      { code: 'TOTAL', label: '總台數', unit: '台', decimals: 0, defaults: {}, steady: true },
     ],
     tags: [
+      { name: 'CR3F-FFU.RUN', desc: 'FFU 運轉台數', nominal: 212 },
+      { name: 'CR3F-FFU.TOTAL', desc: 'FFU 總台數', nominal: 212 },
       { name: 'CR3F-BAYA.TMP', desc: 'Bay A 黃光區 溫度', nominal: 22.0 },
       { name: 'CR3F-BAYA.RH', desc: 'Bay A 黃光區 相對濕度', nominal: 45 },
       { name: 'CR3F-BAYA.DP', desc: 'Bay A 黃光區 室壓差', nominal: 15 },
@@ -233,6 +238,7 @@ export const SYSTEMS: SystemDef[] = [
       { name: 'CR3F-BAYH.PC', desc: 'Bay H 量測區 微粒數', nominal: 3 },
     ],
     groups: [
+      { code: 'FFU', name: 'FFU 風機', prefix: 'CR3F-FFU.' },
       { code: 'BAYA', name: 'Bay A 黃光區', prefix: 'CR3F-BAYA.' },
       { code: 'BAYB', name: 'Bay B 黃光區', prefix: 'CR3F-BAYB.' },
       { code: 'BAYC', name: 'Bay C 蝕刻區', prefix: 'CR3F-BAYC.' },
@@ -300,6 +306,7 @@ export const SYSTEMS: SystemDef[] = [
       { code: 'SF6', label: 'SF₆ 氣壓', unit: 'MPa', decimals: 2, defaults: { yellowLow: 0.45, redLow: 0.4 } },
       { code: 'PD', label: '局部放電', unit: 'pC', decimals: 0, defaults: { yellowHigh: 50, redHigh: 100 } },
       { code: 'LOAD', label: '負載率', unit: '%', decimals: 0, defaults: { yellowHigh: 80, redHigh: 90 } },
+      { code: 'KW', label: '即時負載', unit: 'kW', decimals: 0, defaults: { yellowHigh: 48000, redHigh: 54000 } },
       { code: 'TMP', label: '溫度', unit: '°C', decimals: 0, defaults: { yellowHigh: 85, redHigh: 95 } },
       // 應閉合的斷路器：開啟（0）＝紅
       { code: 'CB', label: '斷路器', unit: '', decimals: 0, defaults: { redLow: 0.5 } },
@@ -317,8 +324,10 @@ export const SYSTEMS: SystemDef[] = [
       { name: 'HV-GIS.PD', desc: 'GIS 局部放電', nominal: 12 },
       { name: 'HV-MTR1.LOAD', desc: '主變壓器 MTR-1 負載率', nominal: 58 },
       { name: 'HV-MTR1.TMP', desc: '主變壓器 MTR-1 油溫', nominal: 62 },
+      { name: 'HV-MTR1.KW', desc: '主變壓器 MTR-1 負載', nominal: 34800 },
       { name: 'HV-MTR2.LOAD', desc: '主變壓器 MTR-2 負載率', nominal: 55 },
       { name: 'HV-MTR2.TMP', desc: '主變壓器 MTR-2 油溫', nominal: 60 },
+      { name: 'HV-MTR2.KW', desc: '主變壓器 MTR-2 負載', nominal: 33000 },
       { name: 'HV-BUSA.V22', desc: '22.8 kV Bus A 電壓', nominal: 22.8 },
       { name: 'HV-BUSA.CB', desc: 'Bus A 受電斷路器（1＝閉合）', nominal: 1 },
       { name: 'HV-BUSB.V22', desc: '22.8 kV Bus B 電壓', nominal: 22.8 },

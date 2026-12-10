@@ -216,3 +216,32 @@ describe('頁面 JSON：可以匯入但要提醒', () => {
     expect(e.ok && Object.keys(e.page).sort()).toEqual(['blocks', 'layer', 'phase', 'system', 'title']);
   });
 });
+
+describe('頁面 JSON：數值積木', () => {
+  const withValue = (props: unknown, layer: Layer = 'duty'): PageJson => ({
+    format: 'mimic.page', version: 1,
+    page: { title: '數值', layer, blocks: [{ id: 'v', type: 'value', title: 'MTR-1', size: 'M', x: 0, y: 0, props: props as never }] },
+  });
+
+  it('單一數值與比值都能匯入，兩層都可以放', () => {
+    const one = parse(withValue({ mode: 'single', a: { site: 'F18P2', tag: 'HV-MTR1.KW' }, unit: 'kW', decimals: 0 }));
+    expect(one.ok && one.page.blocks[0].props).toEqual({ mode: 'single', a: { site: 'f18p2', tag: 'HV-MTR1.KW' }, unit: 'kW', decimals: 0 });
+    expect(one.ok && one.warnings).toEqual([]);
+    const ratio = parse(withValue({ mode: 'ratio', a: { site: 'f18p2', tag: 'CR3F-FFU.RUN' }, b: { site: 'f18p2', tag: 'CR3F-FFU.TOTAL' } }, 'command'));
+    expect(ratio.ok && ratio.warnings).toEqual([]);
+  });
+
+  it('單一數值模式忽略 b；沒寫 mode 視為單一數值', () => {
+    const r = parse(withValue({ a: { site: 'f18p2', tag: 'HV-MTR1.KW' }, b: { site: 'f18p2', tag: 'HV-MTR2.KW' } }));
+    expect(r.ok && r.page.blocks[0].props).toEqual({ mode: 'single', a: { site: 'f18p2', tag: 'HV-MTR1.KW' } });
+  });
+
+  it('格式錯誤擋下、找不到的 tag 與未選 tag 提醒', () => {
+    expect(errorsOf(withValue({ mode: 'sum' }))[0]).toMatch(/props\.mode：必須是 "single"/);
+    expect(errorsOf(withValue({ mode: 'single', a: 'HV-MTR1.KW' }))[0]).toMatch(/props\.a：必須是/);
+    expect(errorsOf(withValue({ mode: 'single', decimals: 9 }))[0]).toMatch(/decimals：必須是 0～6 的整數/);
+    expect(errorsOf(withValue({ mode: 'single', unit: 3 }))[0]).toMatch(/props\.unit：必須是文字/);
+    expect(warningsOf(withValue({ mode: 'single', a: { site: 'f18p2', tag: 'NOPE.KW' } }))[0]).toMatch(/找不到 InSQL tag「NOPE\.KW」/);
+    expect(warningsOf(withValue({ mode: 'ratio', a: { site: 'f18p2', tag: 'HV-MTR1.KW' } }))[0]).toMatch(/還沒選 InSQL tag/);
+  });
+});

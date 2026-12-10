@@ -12,3 +12,7 @@ export const DutyIcon = () =>
 
 export const TextIcon = () =>
   svg(<><rect x="3" y="3" width="26" height="26" rx="6" fill="#fff" stroke="#cfccc6" strokeDasharray="3 3" /><path d="M10 11h12M16 11v11" stroke="#2b4764" strokeWidth="2.2" strokeLinecap="round" /></>);
+
+/** 數值：數字＋單位 */
+export const ValueIcon = () =>
+  svg(<><rect x="3" y="3" width="26" height="26" rx="6" fill="#fff" stroke="#cfccc6" /><text x="7" y="20" fontSize="11" fontWeight="700" fill="#2b4764" fontFamily="sans-serif">123</text><path d="M8 24h16" stroke="#9aa0a8" strokeWidth="1.6" strokeLinecap="round" /></>);

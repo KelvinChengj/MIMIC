@@ -11,7 +11,7 @@ blocks/
   BlockView.tsx   BlockRender（依 type 找到元件）
   host.ts         積木的連結（下鑽、進入其他頁面）
   builtin.ts      內建頁面的預設版面（值班情境、戰情指揮官）
-  lamp/ duty/ text/   各積木種類：定義 + 呈現 + 編輯器
+  lamp/ duty/ value/ text/   各積木種類：定義 + 呈現 + 編輯器
 ```
 
 ## 內建頁面也是積木畫布
@@ -38,6 +38,7 @@ blocks/
 |---|---|---|---|---|
 | `lamp` | 燈號 | 值班情境 | 綁一個 virtual tag，值就是燈號代碼；點了下鑽 InSQL tag 清單 | 該燈 |
 | `duty` | 值班情境燈號 | 戰情指揮官 | 代表一個值班情境頁，取該頁燈號最差；點了進入該頁 | 該值班情境 |
+| `value` | 數值 | 兩層 | 顯示 InSQL tag 的數字＋文字（`mode: 'single'`），或兩個 tag 的比值 `A / B`（`mode: 'ratio'`）；tag OOS 紅、OOC 黃 | 無（只顯示） |
 | `text` | 文字 | 兩層 | 標題或備註 | 無 |
 
 `layers` 決定積木庫在哪個層級的頁面列出（不寫＝兩層都可用）；`inLibrary: false` 的積木仍然註冊，只是積木庫不列出。
