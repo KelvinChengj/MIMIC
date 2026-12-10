@@ -26,11 +26,13 @@ const MESSAGE: Record<ValueResult['reason'], string> = {
 /** 各尺寸的數字字級；數字太長時自動縮小，積木大小不變、數字也不會被截掉 */
 const NUM_FONT: Record<BlockSize, number> = { S: 17, M: 26, L: 42 };
 const MIN_FONT = 11;
+const SEP = ' / ';
+/** 估計放得下的字級：等寬數字約 0.62 em（留餘裕算 0.68）、比值的「/」約 1 em；單位字級是數字的一半 */
 function fitFont(size: BlockSize, text: string, unit: string) {
   const avail = VALUE_SIZE[size].w - (size === 'S' ? 20 : 24);
-  // 等寬數字約 0.62 em（留一點餘裕算 0.68）；單位字級是數字的一半，中文字約 1 em
+  const seps = text.split(SEP).length - 1;
   const unitEm = unit ? 0.3 + [...unit].reduce((w, c) => w + (c.charCodeAt(0) > 255 ? 0.5 : 0.3), 0) : 0;
-  const em = text.length * 0.68 + unitEm;
+  const em = (text.length - seps * SEP.length) * 0.68 + seps + unitEm;
   return Math.max(MIN_FONT, Math.min(NUM_FONT[size], Math.floor(avail / em)));
 }
 
@@ -39,15 +41,18 @@ function ValueRender({ block }: RenderProps<ValueProps>) {
   const name = block.title || '數值';
   const full = `${r.text}${r.unit ? ` ${r.unit}` : ''}`;
   const shown = r.reason !== 'empty' && r.reason !== 'invalid';
+  // 中、大尺寸：單位放在數字旁會讓數字縮得太小時，改放到名稱那一行，數字用滿整個寬度
+  const unitUp = shown && !!r.unit && block.size !== 'S' && fitFont(block.size, r.text, r.unit) < NUM_FONT[block.size] * 0.85;
+  const inlineUnit = shown && !unitUp ? r.unit : '';
   // 先用估計的字級，再實際量一次：還放不下就逐步縮小（不同字型、全形字都準）
   const num = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = num.current;
     if (!el || !shown) return;
-    let px = fitFont(block.size, r.text, r.unit);
+    let px = fitFont(block.size, r.text, inlineUnit);
     el.style.fontSize = `${px}px`;
     while (el.scrollWidth > el.clientWidth && px > MIN_FONT) el.style.fontSize = `${--px}px`;
-  }, [block.size, r.text, r.unit, shown]);
+  }, [block.size, r.text, inlineUnit, shown]);
   return (
     <div
       className={`valblk valblk--${block.size} valblk--${r.tone}`}
@@ -55,10 +60,17 @@ function ValueRender({ block }: RenderProps<ValueProps>) {
       aria-label={`${name}：${r.reason === 'ok' || r.reason === 'nodata' ? full : MESSAGE[r.reason]}`}
       title={`${name}：${full}${r.reason === 'ok' ? '' : `（${MESSAGE[r.reason]}）`}`}
     >
-      {block.size !== 'S' && <span className="valblk__cap">{name}</span>}
+      {block.size !== 'S' && (
+        <span className="valblk__cap">
+          <span className="valblk__name">{name}</span>
+          {unitUp && <span className="valblk__capunit">{r.unit}</span>}
+        </span>
+      )}
       <span ref={num} className="valblk__num">
-        {shown ? r.text : <span className="valblk__msg">{MESSAGE[r.reason]}</span>}
-        {shown && r.unit && <>{' '}<small className="valblk__unit">{r.unit}</small></>}
+        {shown
+          ? r.text.split(SEP).map((t, i) => (i ? [<span key={`s${i}`} className="valblk__sep">{SEP}</span>, t] : t))
+          : <span className="valblk__msg">{MESSAGE[r.reason]}</span>}
+        {inlineUnit && <>{' '}<small className="valblk__unit">{inlineUnit}</small></>}
       </span>
     </div>
   );
