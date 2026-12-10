@@ -102,5 +102,5 @@ npm run build:single # 單檔展示版 → dist/mimic-demo.html（給 claude.ai 
 
 - 主線分支：**`main`**（GitHub `KelvinChengj/MIMIC`）。10/14 之前的開發在 PR #1 合併進 `claude/quirky-allen-fs007a`，之後的開發在 PR #2 合併進 `main`。新工作從 `main` 開分支、以 PR 合併回 `main`。
 - 另有 `codex/mimic-platform` 分支（較早的原型，非現行版本）。
-- 展示頁（單檔版，使用者的 claude.ai Artifact，目前 v44）：https://claude.ai/artifact/17i1fF4HgHEMtvvC5XGqBp 。宣告了 `downloads` 功能；更新時用同一個網址發佈。
+- 展示頁（單檔版，使用者的 claude.ai Artifact，目前 v45）：https://claude.ai/artifact/17i1fF4HgHEMtvvC5XGqBp 。宣告了 `downloads` 功能；更新時用同一個網址發佈。
 - 最近完成：四種新積木（量表、燈號統計、區域框、連結按鈕）與「元件展示」頁；之前是多選與整組移動、復原／重做、數值積木。下一步候選與未確認事項見 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
