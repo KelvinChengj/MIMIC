@@ -36,11 +36,13 @@ export function groupMoves(blocks: PageBlock[], ids: Iterable<string>, dx: numbe
 }
 
 /** 框選：和矩形有重疊（碰到就算）的積木 */
-export function blocksInRect(blocks: PageBlock[], rect: Rect, footprintOf: (b: PageBlock) => Footprint): string[] {
+export function blocksInRect(blocks: PageBlock[], rect: Rect, footprintOf: (b: PageBlock) => Footprint, whole?: (b: PageBlock) => boolean): string[] {
   const r = normalizeRect(rect);
   return blocks
     .filter((b) => {
       const f = footprintOf(b);
+      // 大面積的背景積木（區域框）要整個框進去才算，否則在框裡框選積木時總會連框一起選到
+      if (whole?.(b)) return b.x >= r.x && b.y >= r.y && b.x + f.w <= r.x + r.w && b.y + f.h <= r.y + r.h;
       return b.x < r.x + r.w && b.x + f.w > r.x && b.y < r.y + r.h && b.y + f.h > r.y;
     })
     .map((b) => b.id);

@@ -1,10 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SITES } from '../../catalog/catalog';
 import { tagKey } from '../../lib/blocks';
-import { FDM_TAGS, type TagInfo } from '../../lib/fdm';
-import { evaluateValue, type ValueResult } from '../../lib/value';
+import { FDM_TAG_BY_KEY, FDM_TAGS, type TagInfo } from '../../lib/fdm';
+import { evaluateValue, valueRefs, type ValueResult } from '../../lib/value';
 import { useFdm } from '../../state/FdmContext';
-import type { BlockSize, PageBlock, TagRef, ValueProps } from '../../types';
+import type { BlockSize, PageBlock, TagRef, TagValue, ValueProps } from '../../types';
 import { ValueIcon } from '../icons';
 import type { BlockDefinition, EditorProps, RenderProps } from '../types';
 
@@ -77,7 +77,7 @@ function ValueRender({ block }: RenderProps<ValueProps>) {
 }
 
 /** 從 InSQL 的 Tag 主檔搜尋並選取 */
-function TagBrowser({ selected, onPick }: { selected?: string; onPick: (t: TagInfo) => void }) {
+export function TagBrowser({ selected, onPick }: { selected?: string; onPick: (t: TagInfo) => void }) {
   const [q, setQ] = useState('');
   const [site, setSite] = useState('');
   const matches = useMemo(() => {
@@ -196,30 +196,39 @@ function ValueEditor({ block, onProps }: EditorProps<ValueProps>) {
   );
 }
 
-/** 檢視頁點數值積木（以及編輯預覽下方）：列出來源 tag 的數值與 OOC／OOS */
-function ValueExplain({ block }: { block: PageBlock<ValueProps> }) {
-  const r = useValue(block.props);
-  if (r.parts.length === 0) return <p className="be__note">尚未選擇 InSQL tag。</p>;
+/** 來源 InSQL tag 清單：數值、OOC／OOS（數值積木、量表的說明共用） */
+export function TagSourceList({ refs, values, note }: { refs: TagRef[]; values: Record<string, TagValue> | undefined; note: string }) {
   return (
     <section className="valsrc" aria-label="來源 InSQL tag">
       <h3>來源 InSQL tag</h3>
       <ul>
-        {r.parts.map((x, i) => {
-          const v = x.reading?.value;
-          const flag = !x.info || v == null ? null : x.reading!.isOOS ? 'OOS' : x.reading!.isOOC ? 'OOC' : null;
+        {refs.map((ref, i) => {
+          const key = tagKey(ref.site, ref.tag);
+          const info = FDM_TAG_BY_KEY.get(key);
+          const reading = values?.[key];
+          const v = reading?.value;
+          const flag = !info || v == null ? null : reading!.isOOS ? 'OOS' : reading!.isOOC ? 'OOC' : null;
           return (
-            <li key={`${x.key}-${i}`}>
-              <code>{x.ref.tag}</code>
-              <span className="valsrc__desc">{x.info ? `${x.info.siteName} · ${x.info.desc}` : 'InSQL 找不到這個 tag'}</span>
-              <b className="valsrc__val mono">{v == null ? '—' : `${v.toLocaleString('en-US', { maximumFractionDigits: x.info?.decimals ?? 0 })}${x.info?.unit ? ` ${x.info.unit}` : ''}`}</b>
+            <li key={`${key}-${i}`}>
+              <code>{ref.tag}</code>
+              <span className="valsrc__desc">{info ? `${info.siteName} · ${info.desc}` : 'InSQL 找不到這個 tag'}</span>
+              <b className="valsrc__val mono">{v == null ? '—' : `${v.toLocaleString('en-US', { maximumFractionDigits: info?.decimals ?? 0 })}${info?.unit ? ` ${info.unit}` : ''}`}</b>
               {flag && <span className={`valsrc__flag valsrc__flag--${flag.toLowerCase()}`}>{flag === 'OOS' ? '超出規格 OOS' : '超出管制 OOC'}</span>}
             </li>
           );
         })}
       </ul>
-      <p className="valsrc__note">數值積木只顯示，不影響燈號。</p>
+      <p className="valsrc__note">{note}</p>
     </section>
   );
+}
+
+/** 檢視頁點數值積木（以及編輯預覽下方）：列出來源 tag 的數值與 OOC／OOS */
+function ValueExplain({ block }: { block: PageBlock<ValueProps> }) {
+  const { snapshot } = useFdm();
+  const refs = valueRefs(block.props);
+  if (refs.length === 0) return <p className="be__note">尚未選擇 InSQL tag。</p>;
+  return <TagSourceList refs={refs} values={snapshot.tags} note="數值積木只顯示，不影響燈號。" />;
 }
 
 export const valueBlock: BlockDefinition<ValueProps> = {

@@ -51,6 +51,7 @@ npm run build:single  # 單檔展示版 dist/mimic-demo.html（claude.ai Artifac
 | `/p/stsp` | 南科戰情官總覽（戰情指揮官，主管簡報用）：F18P1～P3 × 水、電、空調、氣體、化學供應，15 顆大尺寸燈號 |
 | `/p/hv-supply` | 台電入口至高壓迴路供應圖（值班情境，單線圖型）：F18P2 台電 161 kV 受電到 22.8 kV 高壓迴路，15 個設備各一顆小尺寸燈號 |
 | `/p/water-balance` | 純水廢水水平衡圖（值班情境，拓樸型）：F18P1 純水／廢水流程拓樸圖當底圖，13 個處理單元各一顆小尺寸燈號 |
+| `/p/blocks-gallery` | 元件展示（值班情境）：每種積木的小、中、大尺寸與紅、黃、綠、灰狀態一頁看完，側欄「◎ 元件展示」 |
 | `/p/cleanroom-hvac` | 無塵室空調品質管理（值班情境，地圖型）：F18P2 3F 無塵室示意圖當底圖，各 Bay 與 MAU 放小尺寸燈號 |
 | `/p/f18p2-water` 等 | 南科總覽每一格對應的值班情境頁（`{廠區}-{water/power/hvac/gas/chem}`），每個子系統一顆燈號，點了下鑽 |
 | `/p/:slug` | 積木畫布頁（值班情境或戰情指揮官，標題旁標示層級）。沒有功能的示意頁（CDA、PCW、我的MIMIC、異常追蹤、設備維護、節能專案）已移除，舊的側欄設定讀取時自動清掉 |
@@ -70,8 +71,12 @@ npm run build:single  # 單檔展示版 dist/mimic-demo.html（claude.ai Artifac
 |---|---|---|
 | 燈號 | 值班情境 | 綁一個 virtual tag，值就是燈號；點了下鑽 InSQL tag 清單 |
 | 值班情境燈號 | 戰情指揮官 | 代表一個值班情境頁，取該頁最差燈號；點了進入該頁。用關鍵字 + System + Phase 搜尋要引用的值班情境頁 |
+| 燈號統計 | 兩層都可用 | 數「這一頁」或指定值班情境頁的紅、黃、綠、灰燈號各幾顆，例如「2 紅 · 4 黃 · 6 綠 · 1 灰」；點了列出異常的燈。不影響燈號 |
 | 數值 | 兩層都可用 | 顯示 InSQL tag 的數字＋文字，例如「46,800 kW」；或兩個 tag 的比值，例如「209 / 212 台」。只顯示，不影響燈號 |
+| 量表 | 兩層都可用 | 半圓儀表或橫條顯示 InSQL tag 的值，刻度上標出管制、規格界限，例如 TOC 3.4（規格 3）。只顯示，不影響燈號 |
 | 文字 | 兩層都可用 | 標題與備註 |
+| 區域框 | 兩層都可用 | 有標籤的框，把相關積木圈成一區（例如「Bay A～D」）；畫在其他積木下面，只是排版用 |
+| 連結按鈕 | 兩層都可用 | 點了前往另一個 MIMIC 頁面或外部網址，例如「→ 高壓單線圖」 |
 
 每個積木都有**小 / 中 / 大**三種尺寸，長寬比例 **1 : 2 : 4**。燈號類積木：**小**只有一顆燈（沒有外框與文字，名稱與狀態在滑鼠提示）、**中** 96 × 88（燈號 + 一行字）、**大** 192 × 176（名稱 + 燈號 + 一行字）。尺寸改定義前存的頁面讀取時自動換算（原本的小 → 中、中 → 大、原本 384 × 352 的大已移除 → 大），畫面維持原樣。編輯模式下：**點一下積木選取**，工具列固定顯示在積木下方（尺寸切換、編輯、複製、刪除）；雙擊或按「編輯」開啟編輯器，右側以實際大小即時預覽。點空白處或按 Esc 取消選取。
 
@@ -85,6 +90,34 @@ npm run build:single  # 單檔展示版 dist/mimic-demo.html（claude.ai Artifac
 - **取值時機**：和燈號一樣只在開頁與按重新整理時，用到的 InSQL tag 去重後一次批次取回（`fetchTagValues`）；編輯時剛選的 tag 只補查那一個。
 - 檢視頁點數值積木會列出來源 tag 的數值與 OOC／OOS。複製並換廠區、JSON 匯出匯入都支援（JSON：`{ "type": "value", "props": { "mode": "single" | "ratio", "a": { "site", "tag" }, "b": { … }, "unit": "kW", "decimals": 0 } }`）。
 - 範例：無塵室空調品質管理右上角的「FFU 運轉台數」、台電入口至高壓迴路供應圖裡兩台主變壓器的「即時負載」。
+
+### 量表：儀表＋界限
+
+- **樣式**：半圓儀表或橫條（小尺寸一律橫條）。指針是 InSQL tag 的最新值。
+- **界限**：刻度上的綠、黃、紅色段與刻線，是上游 tag 主檔提供的管制（OOC）與規格（OOS）上下限；前端只畫出來，不判定。數字顏色和數值積木一樣依上游旗標：OOS 紅、OOC 黃、沒有資料灰。
+- **刻度**：沒填時自動涵蓋界限與目前值（只有上限且為正數時從 0 開始），也可以自訂最小、最大值；目前值超出刻度時指針停在兩端，滑鼠提示會註明。
+- 取值時機、單位、小數位、複製換廠區、JSON 都和數值積木相同。檢視頁點量表會列出來源 tag 與刻度。
+
+### 燈號統計：各色幾顆
+
+- **這一頁**：放在值班情境頁就數本頁燈號；放在戰情指揮官頁就數它引用的值班情境頁（同一頁只數一次）。
+- **指定頁面**：在編輯器裡複選幾個值班情境頁，例如 F18P2 的水、電、空調。
+- 小尺寸一行四個數字；中、大尺寸加上名稱，大尺寸再加統計範圍與「紅／黃／綠／灰」字樣。左側色條是最差的顏色。
+- 檢視頁點它會列出紅、黃、灰的燈（依嚴重度排序），點了直接下鑽。
+- 只數燈號，**不影響頁面燈號**，也不會重複計算指揮官燈號。
+
+### 區域框：把積木圈成一區
+
+- 積木名稱就是框上的標籤（可留空）；顏色有灰、藍、綠、橙、紅，框線可選虛線或實線淡底；小、中、大只改標籤字級。
+- **大小**：選取後拖曳右下角的把手（對齊 10 px 格線，可復原），或在編輯器輸入寬高。
+- 畫在其他積木**下面**：編輯時只有標籤與邊框可以點選、拖曳，框內空白處仍然可以框選或點選框裡的積木；框選時要整個框進去才會選到框本身。
+- 移動框時框裡的積木不會跟著動；要一起移動，請框選整區再拖曳。
+
+### 連結按鈕：切換頁面
+
+- **MIMIC 頁面**：從所有頁面（值班情境、戰情指揮官、內建與自建）搜尋選取；按鈕文字留空時用目標頁面名稱。
+- **外部網址**：只接受 `http://`、`https://`，開新分頁。
+- 編輯模式下點了不會跳頁；目標頁面不存在時按鈕變灰並顯示原因。
 
 ### 燈號積木：選一個 virtual tag
 
@@ -169,11 +202,11 @@ npm run build:single  # 單檔展示版 dist/mimic-demo.html（claude.ai Artifac
 | `page.layer` | 必填，`duty`（值班情境）或 `command`（戰情指揮官） |
 | `page.system`、`page.phase` | 選填；不在選項內會清掉，匯入時再選 |
 | `page.background` | 選填。`src` 只接受內建底圖 `builtin:<id>` 或內嵌圖檔 `data:image/png｜jpeg｜webp｜svg+xml`（1.5 MB 以內，需附 `width`、`height`）；**不接受外部網址** |
-| `blocks[].type` | `lamp`（只能在值班情境頁）、`duty`（只能在戰情指揮官頁）、`value`、`text` |
+| `blocks[].type` | `lamp`（只能在值班情境頁）、`duty`（只能在戰情指揮官頁）、`stats`、`value`、`gauge`、`text`、`frame`、`link` |
 | `blocks[].size` | `S`、`M`、`L`，不寫用預設 |
 | `blocks[].x`、`y` | 必填，0～10000 的數字（有底圖時是底圖像素座標） |
 | `blocks[].id` | 選填，英數字、`-`、`_`（會出現在下鑽網址）；沒寫、格式不對或重複時重新產生 |
-| `props` | `lamp`：`{ "vtag": { "site", "name" } }`（可不綁）；`duty`：`{ "page": "<值班情境頁的 slug>" }`；`value`：`{ "mode": "single" 或 "ratio", "a": { "site", "tag" }, "b": { … }, "unit", "decimals" }`；`text`：`{ "text": "…" }`（最多 400 字） |
+| `props` | `lamp`：`{ "vtag": { "site", "name" } }`（可不綁）；`duty`：`{ "page": "<值班情境頁的 slug>" }`；`value`：`{ "mode": "single" 或 "ratio", "a": { "site", "tag" }, "b": { … }, "unit", "decimals" }`；`text`：`{ "text": "…" }`（最多 400 字）；`gauge`：`{ "style": "arc" 或 "bar", "tag": { "site", "tag" }, "min", "max", "unit", "decimals" }`；`stats`：`{ "scope": "self" }` 或 `{ "scope": "pages", "pages": ["f18p2-water", …] }`；`frame`：`{ "w", "h", "tone": "neutral｜blue｜green｜amber｜red", "line": "dashed｜solid" }`（寬高 80～5000）；`link`：`{ "target": "page", "page": "<slug>" }` 或 `{ "target": "url", "url": "https://…" }`（只接受 http／https） |
 
 **檢查規則**（`src/lib/pageJson.ts` 的 `parsePageJson`）：
 
@@ -226,13 +259,15 @@ npm run build:single  # 單檔展示版 dist/mimic-demo.html（claude.ai Artifac
 ```
 src/catalog/catalog.ts  廠區、系統、模擬資料用的 InSQL tag、頁面目錄（含 Explore 資料與層級）
 src/lib/value.ts        數值積木：依 InSQL tag 算出顯示的數字、單位與顏色（evaluateValue）
+src/lib/gauge.ts        量表：自動刻度、界限色段、指針位置（evaluateGauge）
+src/lib/stats.ts        燈號統計：要數哪些頁、各色數量與異常清單
 src/lib/arrange.ts      多選：整組移動（groupMoves）與框選（blocksInRect）
 src/lib/pageJson.ts     頁面 JSON 匯出（exportPage）與匯入檢查（parsePageJson）
 src/lib/fdm.ts          FDM / InSQL 資料來源（模擬）：virtual tag 主檔（廠區 × 系統整體燈號 + 子系統燈號）、fetchLamps、fetchVTagDetail。接真實 API 只需替換這兩個函式
 src/lib/status.ts       燈號代碼對照、InSQL tag 判定、彙整、規則文字（純函式，有測試）
 src/lib/blocks.ts       燈號積木綁的 virtual tag 與判定（有測試）
 src/lib/pages.ts        頁面層級、指揮官看值班情境的彙整、要取值的 virtual tag（有測試）
-src/blocks/             積木：lamp（燈號）、duty（值班情境燈號）、text（文字），以及內建頁面的預設版面
+src/blocks/             積木：lamp（燈號）、duty（值班情境燈號）、stats（燈號統計）、value（數值）、gauge（量表）、text（文字）、frame（區域框）、link（連結按鈕），以及內建頁面的預設版面
 src/state/              FDM / 頁面 / Favorites / UI 的 Context
 src/pages/              UserPageView、LampDrillPage（下鑽）、VTagsPage、ExplorePage、PageRoute、EditRoute
 src/components/         Layout、Sidebar、Topbar、Lamp、LayerChip 等

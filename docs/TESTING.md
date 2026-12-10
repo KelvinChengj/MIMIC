@@ -7,7 +7,7 @@
 ```bash
 cd web
 npm run typecheck
-npm test            # 目前 11 個檔、148 個測試，全部應通過
+npm test            # 目前 13 個檔、177 個測試，全部應通過
 ```
 
 測試在 `src/**/*.test.ts`，只測純邏輯（`lib/`、`blocks/` 的版面與註冊），不渲染 React。重點：
@@ -32,7 +32,7 @@ cd web
 export PLAYWRIGHT_MODULE=/path/to/node_modules/playwright/index.mjs   # 沒設就 import('playwright')
 export CHROMIUM_PATH=/path/to/chromium                              # 沒設就用 Playwright 內建
 npm run dev -- --host 127.0.0.1 &      # 另開一個終端機也可以
-npm run e2e                            # 依序跑下面三個流程
+npm run e2e                            # 依序跑下面四個流程
 ```
 
 Claude Code 雲端環境裡的路徑是 `PLAYWRIGHT_MODULE=/opt/node-tools/node_modules/playwright/index.mjs`、`CHROMIUM_PATH=/opt/pw-browsers/chromium`。其他變數：`BASE_URL`（預設 `http://127.0.0.1:5173`）、`SHOTS_DIR`（截圖，預設系統暫存資料夾）。
@@ -42,6 +42,7 @@ Claude Code 雲端環境裡的路徑是 `PLAYWRIGHT_MODULE=/opt/node-tools/node_
 | `e2e/regress-flow.mjs` | 新增頁面、積木庫、雙擊編輯、單一工具列、鍵盤聚焦移動、對話框與輸入框裡的快捷鍵、單一複製刪除與復原、檢視模式下鑽 |
 | `e2e/multi-flow.mjs` | 框選一整列、整組拖曳、Shift 加減選、方向鍵、復原重做、選取列改尺寸／複製／刪除、地圖頁縮放時框選與拖曳、重新整理後保留 |
 | `e2e/value-flow.mjs` | 數值積木：內建範例、點擊說明、單一數值與比值、自訂單位、尺寸、重新整理、指揮官層、JSON 匯出匯入、數字不被截掉 |
+| `e2e/blocks-flow.mjs` | 元件展示頁與四種新積木：數量與顏色、點燈號統計列出異常並下鑽、量表說明、連結換頁、區域框內框選、拖曳把手改大小與復原、量表／燈號統計／連結按鈕／區域框的編輯器、JSON 匯入 |
 
 每個流程最後印 `ALL PASS` 或 `n FAIL`，結束碼 0／1。截圖可以用來看畫面。
 
@@ -53,9 +54,9 @@ Claude Code 雲端環境裡的路徑是 `PLAYWRIGHT_MODULE=/opt/node-tools/node_
 
 ```bash
 cd web
-npm run build:single              # → dist/mimic-demo.html（約 370 KB）
+npm run build:single              # → dist/mimic-demo.html（約 410 KB）
 npm run sandbox &                 # 模擬 Artifact 檢視器：沙盒、無 localStorage、嚴格 CSP → http://127.0.0.1:5599/
-npm run e2e:sandbox               # 首頁、指揮官→值班→下鑽、數值積木、地圖頁多選與復原
+npm run e2e:sandbox               # 首頁、指揮官→值班→下鑽、數值積木、元件展示、地圖頁多選與復原
 ```
 
 沙盒裡沒有 localStorage：頁面改了不會保留，這是預期行為。

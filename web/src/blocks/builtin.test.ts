@@ -309,3 +309,40 @@ describe('地圖頁的大標題是文字積木', () => {
     expect(withMapTitle(page)).toBe(page);
   });
 });
+
+describe('元件展示', () => {
+  const page = builtinLayoutPage('blocks-gallery')!;
+  const e = env();
+  const frames = page.blocks.filter((b) => b.type === 'frame');
+  const others = page.blocks.filter((b) => b.type !== 'frame');
+  it('值班層；除了只能放在指揮官頁的值班情境燈號，每種積木都有，而且小、中、大都有', () => {
+    expect(page.layer).toBe('duty');
+    expect(new Set(page.blocks.map((b) => b.type))).toEqual(new Set(['lamp', 'stats', 'value', 'gauge', 'text', 'frame', 'link']));
+    for (const t of ['lamp', 'stats', 'value', 'gauge', 'text', 'link'])
+      expect(new Set(page.blocks.filter((b) => b.type === t).map((b) => b.size)), t).toEqual(new Set(['S', 'M', 'L']));
+  });
+  it('積木互不重疊、都在某個區域框裡（標題除外），寬度放得進一般螢幕', () => {
+    expect(overlaps(others)).toEqual([]);
+    for (const b of others.filter((x) => !['title', 'intro'].includes(x.id))) {
+      const f = footprintOf(b);
+      const inside = frames.some((fr) => b.x >= fr.x && b.y >= fr.y && b.x + f.w <= fr.x + footprintOf(fr).w && b.y + f.h <= fr.y + footprintOf(fr).h);
+      expect(inside, b.id).toBe(true);
+    }
+    expect(Math.max(...page.blocks.map((b) => b.x + footprintOf(b).w))).toBeLessThanOrEqual(1000);
+  });
+  it('大區域框彼此不重疊（由上而下排列）', () => expect(overlaps(frames.filter((f) => f.id !== 'f-sample'))).toEqual([]));
+  it('燈號依 id 的顏色亮燈：紅、黃、綠、灰', () => {
+    for (const b of page.blocks.filter((x) => x.type === 'lamp')) {
+      const want = b.id.split('-').pop();
+      expect(getBlockDef('lamp')!.status!(b, e), b.id).toBe(want);
+    }
+  });
+  it('引用的 virtual tag、InSQL tag、頁面都存在', () => {
+    for (const b of page.blocks) {
+      const p = b.props as any;
+      if (b.type === 'lamp') expect(VTAGS.some((v) => v.siteId === p.vtag.site && v.name === p.vtag.name), b.id).toBe(true);
+      if (b.type === 'link') expect(builtinLayoutPage(p.page), b.id).toBeDefined();
+      if (b.type === 'stats' && p.scope === 'pages') for (const s of p.pages) expect(builtinLayoutPage(s)?.layer, `${b.id} ${s}`).toBe('duty');
+    }
+  });
+});

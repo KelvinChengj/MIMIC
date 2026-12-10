@@ -28,7 +28,7 @@
 cd web
 npm ci
 npm run dev          # http://localhost:5173
-npm test             # vitest 單元測試（目前 11 個檔、148 個測試）
+npm test             # vitest 單元測試（目前 13 個檔、177 個測試）
 npm run typecheck    # tsc
 npm run build:single # 單檔展示版 → dist/mimic-demo.html（給 claude.ai Artifact）
 ```
@@ -53,7 +53,7 @@ npm run build:single # 單檔展示版 → dist/mimic-demo.html（給 claude.ai 
 |---|---|---|
 | 值班情境（層） | `layer: 'duty'` | 一頁值班畫面；燈號綁 virtual tag，點了下鑽 |
 | 戰情指揮官（層） | `layer: 'command'` | 一顆燈＝一個值班情境頁，取該頁最差；點了進入該頁，不下鑽 |
-| 積木 | `PageBlock`、`BlockDefinition` | 畫布上的元件：`lamp` 燈號、`duty` 值班情境燈號、`value` 數值、`text` 文字 |
+| 積木 | `PageBlock`、`BlockDefinition` | 畫布上的元件：`lamp` 燈號、`duty` 值班情境燈號、`stats` 燈號統計、`value` 數值、`gauge` 量表、`text` 文字、`frame` 區域框、`link` 連結按鈕。各種積木的樣子見內建頁「元件展示」（`/p/blocks-gallery`） |
 | virtual tag | `VirtualTag`、`VTagRef {site, name}` | 上游定義的燈號信號，**值就是燈號代碼**，例如 `F18P2.UPW.POL.LAMP` |
 | InSQL tag | `TagInfo`、`TagRef {site, tag}` | 實際量測點，例如 `UPW-POL-02.TOC`；下鑽時讀回、數值積木顯示 |
 | OOC／OOS | `isOOC`／`isOOS` | 超出管制（黃）／超出規格（紅），由上游判定 |
@@ -69,7 +69,7 @@ npm run build:single # 單檔展示版 → dist/mimic-demo.html（給 claude.ai 
    - 燈號只綁 **virtual tag**，判燈規則在上游；前端不寫條件、不算門檻。
    - 取值只在**開頁**與**按重新整理**時，一次批次；**不做定時輪詢**。
    - 指揮官層的燈號是「值班情境頁」，取最差、點了進入該頁，不下鑽。
-   - 數值積木只顯示，**不影響燈號**。
+   - 數值、量表、燈號統計只顯示，**不影響燈號**；量表的界限由上游提供，前端只畫出來。
 2. **改資料格式要相容舊資料**：使用者瀏覽器裡已經存了頁面（`mimic.userpages.v1`）。改欄位就在讀取時轉換（參考 `migrateSizes`、`withMapTitle`、`normalizeBlock`），不要讓舊頁面壞掉。
 3. **頁面 JSON 是對外格式**：新增積木種類或欄位時，同步更新 `lib/pageJson.ts`（匯出與匯入檢查）、`lib/copy.ts`（複製換廠區）、`web/README.md` 的格式表。
 4. **改完要驗證**：`npm run typecheck && npm test`，介面改動再跑 `npm run e2e`（見 TESTING.md）。回報時誠實說測了什麼、沒測什麼。
@@ -78,7 +78,7 @@ npm run build:single # 單檔展示版 → dist/mimic-demo.html（給 claude.ai 
 
 ## 新增一種積木的清單
 
-以 `value`（數值積木）為範例，照著做不會漏：
+以 `value`（數值積木）為範例，照著做不會漏（`gauge` 量表是最近照這份清單新增的，可以對照）：
 
 1. `src/types.ts`：定義 props 型別（例如 `ValueProps`）。
 2. `src/blocks/<type>/index.tsx`：`BlockDefinition`（`Render`、`Editor`、`footprint`、可選 `Explain`、`status`、`layers`）。
@@ -102,5 +102,5 @@ npm run build:single # 單檔展示版 → dist/mimic-demo.html（給 claude.ai 
 
 - 主線分支：**`main`**（GitHub `KelvinChengj/MIMIC`）。10/14 之前的開發在 PR #1 合併進 `claude/quirky-allen-fs007a`，之後的開發在 PR #2 合併進 `main`。新工作從 `main` 開分支、以 PR 合併回 `main`。
 - 另有 `codex/mimic-platform` 分支（較早的原型，非現行版本）。
-- 展示頁（單檔版，使用者的 claude.ai Artifact，目前 v43）：https://claude.ai/artifact/17i1fF4HgHEMtvvC5XGqBp 。宣告了 `downloads` 功能；更新時用同一個網址發佈。
-- 最近完成：多選與整組移動、復原／重做、數值積木（數字＋文字、比值）。下一步候選與未確認事項見 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
+- 展示頁（單檔版，使用者的 claude.ai Artifact，目前 v44）：https://claude.ai/artifact/17i1fF4HgHEMtvvC5XGqBp 。宣告了 `downloads` 功能；更新時用同一個網址發佈。
+- 最近完成：四種新積木（量表、燈號統計、區域框、連結按鈕）與「元件展示」頁；之前是多選與整組移動、復原／重做、數值積木。下一步候選與未確認事項見 [`docs/ROADMAP.md`](docs/ROADMAP.md)。

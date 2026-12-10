@@ -245,3 +245,37 @@ describe('頁面 JSON：數值積木', () => {
     expect(warningsOf(withValue({ mode: 'ratio', a: { site: 'f18p2', tag: 'HV-MTR1.KW' } }))[0]).toMatch(/還沒選 InSQL tag/);
   });
 });
+
+describe('頁面 JSON：量表、燈號統計、區域框、連結按鈕', () => {
+  const withBlock = (type: string, props: unknown, layer: Layer = 'duty'): PageJson => ({
+    format: 'mimic.page', version: 1,
+    page: { title: '新積木', layer, blocks: [{ id: 'x', type, title: '測試', size: 'M', x: 0, y: 0, props: props as never }] },
+  });
+  const propsOf = (type: string, props: unknown, layer: Layer = 'duty') => { const r = parse(withBlock(type, props, layer)); return r.ok ? r.page.blocks[0].props : r.errors; };
+
+  it('量表：兩層都能放；沒寫樣式用半圓；格式錯擋下', () => {
+    expect(propsOf('gauge', { tag: { site: 'F18P2', tag: 'UPW-POL-02.TOC' }, min: 0, max: 5 }, 'command')).toEqual({ style: 'arc', tag: { site: 'f18p2', tag: 'UPW-POL-02.TOC' }, min: 0, max: 5 });
+    expect(errorsOf(withBlock('gauge', { style: 'pie' }))[0]).toMatch(/props\.style：必須是 "arc"/);
+    expect(errorsOf(withBlock('gauge', { tag: { site: 'f18p2', tag: 'UPW-POL-02.TOC' }, min: '0' }))[0]).toMatch(/props\.min：必須是數字/);
+    expect(warningsOf(withBlock('gauge', { tag: { site: 'f18p2', tag: 'UPW-POL-02.TOC' }, min: 5, max: 1 }))[0]).toMatch(/改用自動刻度/);
+    expect(warningsOf(withBlock('gauge', {}))[0]).toMatch(/還沒選 InSQL tag/);
+  });
+  it('燈號統計：這一頁或指定頁面；不是值班情境頁的提醒', () => {
+    expect(propsOf('stats', {})).toEqual({ scope: 'self' });
+    expect(propsOf('stats', { scope: 'pages', pages: ['f18p2-water', 'f18p2-water'] }, 'command')).toEqual({ scope: 'pages', pages: ['f18p2-water'] });
+    expect(warningsOf(withBlock('stats', { scope: 'pages', pages: ['overview'] }))[0]).toMatch(/overview 不是值班情境頁/);
+    expect(errorsOf(withBlock('stats', { scope: 'pages', pages: 'f18p2-water' }))[0]).toMatch(/props\.pages：必須是/);
+  });
+  it('區域框：寬高必填並限制範圍；顏色與框線只接受固定值', () => {
+    expect(propsOf('frame', { w: 20, h: 99999 })).toEqual({ w: 80, h: 5000, tone: 'blue', line: 'dashed' });
+    expect(errorsOf(withBlock('frame', { h: 100 }))[0]).toMatch(/props\.w：必填/);
+    expect(errorsOf(withBlock('frame', { w: 100, h: 100, tone: 'pink' }))[0]).toMatch(/props\.tone/);
+  });
+  it('連結按鈕：頁面或 http(s) 網址；不接受 javascript: 等網址', () => {
+    expect(propsOf('link', { page: 'hv-supply' })).toEqual({ target: 'page', page: 'hv-supply' });
+    expect(warningsOf(withBlock('link', { page: 'nope' }))[0]).toMatch(/找不到頁面「nope」/);
+    expect(propsOf('link', { target: 'url', url: 'https://example.com/a?b=1' })).toEqual({ target: 'url', url: 'https://example.com/a?b=1' });
+    expect(errorsOf(withBlock('link', { target: 'url', url: 'javascript:alert(1)' }))[0]).toMatch(/props\.url：必須是 http/);
+    expect(errorsOf(withBlock('link', { target: 'mail' }))[0]).toMatch(/props\.target/);
+  });
+});

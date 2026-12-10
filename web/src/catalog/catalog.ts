@@ -420,6 +420,8 @@ export const PAGES: PageDef[] = [
   { slug: 'water-balance', title: '純水廢水水平衡圖', scope: { sites: ['f18p1'], systems: ['upw', 'ww'] }, preset: 'water' },
   // 拓樸型 MIMIC：台電 161 kV 受電到 22.8 kV 高壓迴路的單線圖
   { slug: 'hv-supply', title: '台電入口至高壓迴路供應圖', scope: { sites: ['f18p2'], systems: ['hv'] }, preset: 'power' },
+  // 元件展示：每種積木的尺寸與狀態一頁看完
+  { slug: 'blocks-gallery', title: '元件展示', scope: ALL, preset: 'gallery' },
   { slug: 'f18p1-utility', title: 'F18P1 公用系統值班', scope: { sites: ['f18p1'], systems: ['upw', 'bulk', 'mau', 'exhaust'] } },
   { slug: 'f18p2-bulk', title: 'F18P2 大宗氣體值班', scope: { sites: ['f18p2'], systems: ['bulk'] } },
 

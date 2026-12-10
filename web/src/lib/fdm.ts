@@ -1,5 +1,5 @@
 import { SITES, SYSTEMS } from '../catalog/catalog';
-import type { MetricRule, Snapshot, TagReading, TagValue, VTagDetail } from '../types';
+import type { MetricRule, Snapshot, TagLimits, TagReading, TagValue, VTagDetail } from '../types';
 
 /**
  * 模擬 FDM / InSQL。真實環境中 virtual tag 的燈號代碼與 InSQL tag 的 isOOS / isOOC 都由上游判定後回傳，
@@ -89,7 +89,17 @@ export interface TagInfo {
   metric: string;
   unit: string;
   decimals: number;
+  /** 管制（OOC）與規格（OOS）界限：上游 tag 主檔提供，量表積木用來畫刻度；沒有界限的 tag（例如計數）為空物件 */
+  limits: TagLimits;
 }
+
+/** 模擬資料的界限寫法（yellow＝管制、red＝規格）換成上游 tag 主檔的欄位 */
+const toLimits = (r: MetricRule): TagLimits => ({
+  ...(r.yellowLow != null && { oocLow: r.yellowLow }),
+  ...(r.yellowHigh != null && { oocHigh: r.yellowHigh }),
+  ...(r.redLow != null && { oosLow: r.redLow }),
+  ...(r.redHigh != null && { oosHigh: r.redHigh }),
+});
 
 export const tagKey = (siteId: string, tag: string) => `${siteId}|${tag}`;
 
@@ -118,6 +128,7 @@ const MOCK: MockTag[] = SITES.flatMap((site) =>
           metric,
           unit: m?.unit ?? '',
           decimals: m?.decimals ?? 1,
+          limits: toLimits(m?.defaults ?? {}),
         },
         nominal: t.nominal,
         limits: m?.defaults ?? {},

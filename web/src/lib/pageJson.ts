@@ -1,7 +1,9 @@
 import { BUILTIN_BACKGROUNDS } from '../blocks/backgrounds';
 import { getBlockDef } from '../blocks/registry';
 import { PHASE_OPTIONS, SYSTEM_OPTIONS } from '../catalog/catalog';
-import type { BlockSize, DutyProps, LampProps, Layer, PageBackground, PageBlock, TagRef, UserPage, ValueProps } from '../types';
+import { FRAME_MAX, FRAME_MIN, FRAME_TONES } from '../blocks/frame';
+import { isSafeUrl } from '../blocks/link';
+import type { BlockSize, DutyProps, FrameProps, GaugeProps, LampProps, Layer, LinkProps, PageBackground, PageBlock, StatsProps, TagRef, UserPage, ValueProps } from '../types';
 import { lampVTag, newId, tagKey } from './blocks';
 import { FDM_TAG_BY_KEY, VTAG_BY_KEY } from './fdm';
 
@@ -178,7 +180,7 @@ export function parsePageJson(text: string, ctx: ImportContext): ImportResult {
       const type = str(raw.type) ?? '';
       const def = getBlockDef(type);
       const label = `${at}（${str(raw.title) || type || '未命名'}）`;
-      if (!def) return void errors.push(`${at}.type：不認得的積木種類「${String(raw.type)}」（可用：lamp、duty、value、text）`);
+      if (!def) return void errors.push(`${at}.type：不認得的積木種類「${String(raw.type)}」（可用：lamp、duty、stats、value、gauge、text、frame、link）`);
       if (layer && def.layers && !def.layers.includes(layer))
         return void errors.push(`${label}：「${def.label}」積木不能放在${layer === 'duty' ? '值班情境' : '戰情指揮官'}頁`);
 
@@ -261,6 +263,73 @@ export function parsePageJson(text: string, ctx: ImportContext): ImportResult {
             props = out;
           }
         }
+      } else if (type === 'gauge') {
+        const style = rp.style ?? 'arc';
+        if (style !== 'arc' && style !== 'bar') errors.push(`${label}.props.style：必須是 "arc"（半圓儀表）或 "bar"（橫條）`);
+        const out: GaugeProps = { style: style === 'bar' ? 'bar' : 'arc' };
+        let ok = style === 'arc' || style === 'bar';
+        const v = rp.tag;
+        if (v !== undefined && v !== null) {
+          if (!isObj(v) || !str(v.site) || !str(v.tag)) { errors.push(`${label}.props.tag：必須是 { "site": "f18p2", "tag": "UPW-POL-02.TOC" }`); ok = false; }
+          else {
+            out.tag = { site: str(v.site)!.trim().toLowerCase(), tag: str(v.tag)!.trim() };
+            if (!FDM_TAG_BY_KEY.has(tagKey(out.tag.site, out.tag.tag))) warnings.push(`${label}：找不到 InSQL tag「${out.tag.tag}」（${out.tag.site}），量表會顯示「InSQL tag 無效」`);
+          }
+        } else warnings.push(`${label}：還沒選 InSQL tag，匯入後需要自己選`);
+        for (const k of ['min', 'max'] as const) {
+          if (rp[k] === undefined) continue;
+          if (typeof rp[k] !== 'number' || !Number.isFinite(rp[k])) { errors.push(`${label}.props.${k}：必須是數字（刻度範圍）`); ok = false; }
+          else out[k] = rp[k] as number;
+        }
+        if (out.min != null && out.max != null && out.min >= out.max) warnings.push(`${label}：刻度最小值不小於最大值，會改用自動刻度`);
+        if (rp.unit !== undefined) {
+          if (typeof rp.unit !== 'string') { errors.push(`${label}.props.unit：必須是文字`); ok = false; }
+          else out.unit = [...rp.unit].slice(0, 20).join('');
+        }
+        if (rp.decimals !== undefined) {
+          if (!Number.isInteger(rp.decimals) || (rp.decimals as number) < 0 || (rp.decimals as number) > 6) { errors.push(`${label}.props.decimals：必須是 0～6 的整數`); ok = false; }
+          else out.decimals = rp.decimals as number;
+        }
+        if (ok) props = out;
+      } else if (type === 'stats') {
+        const scope = rp.scope ?? 'self';
+        if (scope !== 'self' && scope !== 'pages') errors.push(`${label}.props.scope：必須是 "self"（這一頁）或 "pages"（指定頁面）`);
+        else if (scope === 'self') props = { scope } satisfies StatsProps;
+        else if (!Array.isArray(rp.pages) || rp.pages.some((x) => typeof x !== 'string' || !ID_RE.test(x)))
+          errors.push(`${label}.props.pages：必須是值班情境頁代號的陣列，例如 ["f18p2-water", "f18p2-power"]`);
+        else {
+          const pages = [...new Set(rp.pages as string[])].slice(0, 100);
+          const bad = pages.filter((x) => ctx.layerOfPage(x) !== 'duty');
+          if (bad.length) warnings.push(`${label}：${bad.join('、')} 不是值班情境頁或找不到，統計時略過`);
+          props = { scope, pages } satisfies StatsProps;
+        }
+      } else if (type === 'frame') {
+        const dim = (k: 'w' | 'h') => {
+          const n = rp[k];
+          if (typeof n !== 'number' || !Number.isFinite(n)) { errors.push(`${label}.props.${k}：必填，${FRAME_MIN[k]}～${FRAME_MAX[k]} 的數字（框的${k === 'w' ? '寬' : '高'}）`); return undefined; }
+          return Math.min(FRAME_MAX[k], Math.max(FRAME_MIN[k], Math.round(n)));
+        };
+        const w = dim('w'), h = dim('h');
+        const tone = (rp.tone ?? 'blue') as FrameProps['tone'];
+        const line = rp.line ?? 'dashed';
+        if (!FRAME_TONES.some((t) => t.id === tone)) errors.push(`${label}.props.tone：必須是 ${FRAME_TONES.map((t) => `"${t.id}"`).join('、')} 之一`);
+        else if (line !== 'dashed' && line !== 'solid') errors.push(`${label}.props.line：必須是 "dashed"（虛線框）或 "solid"（實線淡底）`);
+        else if (w && h) props = { w, h, tone, line } satisfies FrameProps;
+      } else if (type === 'link') {
+        const target = rp.target ?? 'page';
+        if (target === 'page') {
+          const page = str(rp.page)?.trim();
+          if (page !== undefined && !ID_RE.test(page)) errors.push(`${label}.props.page：頁面代號（網址 mimic/p/ 後面那一段）`);
+          else {
+            if (!page) warnings.push(`${label}：還沒選要連到的頁面`);
+            else if (!ctx.layerOfPage(page)) warnings.push(`${label}：找不到頁面「${page}」，按鈕會顯示「找不到頁面」`);
+            props = { target, ...(page && { page }) } satisfies LinkProps;
+          }
+        } else if (target === 'url') {
+          const url = str(rp.url)?.trim();
+          if (!isSafeUrl(url) || url!.length > 500) errors.push(`${label}.props.url：必須是 http:// 或 https:// 開頭的網址（500 字以內）`);
+          else props = { target, url } satisfies LinkProps;
+        } else errors.push(`${label}.props.target：必須是 "page"（MIMIC 頁面）或 "url"（外部網址）`);
       } else {
         return void errors.push(`${label}：「${def.label}」積木還不支援匯入`);
       }

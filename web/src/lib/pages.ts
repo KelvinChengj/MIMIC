@@ -1,4 +1,4 @@
-import type { PageBlock, Status, UserPage, ValueProps } from '../types';
+import type { GaugeProps, PageBlock, Status, UserPage, ValueProps } from '../types';
 import { evaluateLamp, lampVTag, tagKey, vtagKey, type TagIndex } from './blocks';
 import { summarize, worstOf, type Summary } from './status';
 import { valueRefs } from './value';
@@ -40,12 +40,15 @@ export function collectVTagKeys(pages: UserPage[]): string[] {
   return [...keys];
 }
 
-/** 數值積木要的 InSQL tag：所有頁面去除重複（和燈號同一時間批次取回） */
+/** 數值、量表積木要的 InSQL tag：所有頁面去除重複（和燈號同一時間批次取回） */
 export function collectTagKeys(pages: UserPage[]): string[] {
   const keys = new Set<string>();
   for (const page of pages)
-    for (const b of page.blocks)
+    for (const b of page.blocks) {
       if (b.type === 'value') valueRefs(b.props as ValueProps).forEach((r) => keys.add(tagKey(r.site, r.tag)));
+      const g = b.type === 'gauge' ? (b.props as GaugeProps).tag : undefined;
+      if (g) keys.add(tagKey(g.site, g.tag));
+    }
   return [...keys];
 }
 

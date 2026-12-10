@@ -1,6 +1,6 @@
 import { SITES } from '../catalog/catalog';
 import type { TextProps } from '../blocks/text';
-import type { LampProps, PageBlock, TagRef, UserPage, ValueProps } from '../types';
+import type { GaugeProps, LampProps, PageBlock, TagRef, UserPage, ValueProps } from '../types';
 import { lampVTag, tagKey } from './blocks';
 import { FDM_TAG_BY_KEY, VTAG_BY_KEY } from './fdm';
 
@@ -37,7 +37,8 @@ export const swapText = (text: string, swap?: SiteSwap) =>
  * 複製頁面的積木：深拷貝（複本與原頁面互不影響），積木 id 保留（下鑽網址的格式一致）。
  * 指定換廠區時：燈號的 virtual tag 改綁新廠區的同名 tag（例如 F18P2.UPW.POL.LAMP → F18P3.UPW.POL.LAMP），
  * 新廠區沒有這個 tag 就清空綁定並列出（燈號顯示「尚未選擇」，由使用者重新選）；積木名稱與文字裡的廠區名稱一併替換。
- * 數值積木同理：InSQL tag 名稱在各廠區相同，改綁新廠區的同名 tag。
+ * 數值、量表積木同理：InSQL tag 名稱在各廠區相同，改綁新廠區的同名 tag。
+ * 燈號統計、連結按鈕指向的頁面不變（要連到新廠區的頁面請在複本裡改選）。
  */
 export function planCopy(page: UserPage, swap?: SiteSwap): CopyPlan {
   const active = swap && swap.from !== swap.to ? swap : undefined;
@@ -79,6 +80,20 @@ export function planCopy(page: UserPage, swap?: SiteSwap): CopyPlan {
         b.props = next;
         if (ok) rebound++;
         else missing.push(b.title || p.a?.tag || '數值');
+      }
+    }
+    if (b.type === 'gauge') {
+      const p = b.props as GaugeProps;
+      if (p.tag?.site === active.from) {
+        const moved: TagRef = { site: active.to, tag: p.tag.tag };
+        if (FDM_TAG_BY_KEY.has(tagKey(moved.site, moved.tag))) {
+          b.props = { ...p, tag: moved };
+          rebound++;
+        } else {
+          const { tag: _old, ...rest } = p;
+          b.props = rest;
+          missing.push(b.title || p.tag.tag);
+        }
       }
     }
     return b;
